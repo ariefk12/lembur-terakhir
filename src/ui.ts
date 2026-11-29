@@ -568,6 +568,10 @@ export class GameUI {
                 <input id="lt-toggle-streamer" type="checkbox" ${document.body.classList.contains('lt-streamer-mode') ? 'checked' : ''} style="width:18px;height:18px" />
                 <span>🎬 Mode Streamer / Kreator <small style="opacity:.8">(Audio 100% Bebas DMCA · HUD aman facecam)</small></span>
               </label>
+              <label class="lt-field-label" style="grid-column:1/-1;display:flex;align-items:center;gap:10px;cursor:pointer">
+                <input id="lt-toggle-tiktok-live" type="checkbox" ${document.body.dataset.tiktokLive === '1' ? 'checked' : ''} style="width:18px;height:18px" />
+                <span>📺 Mode TikTok Live Interaktif <small style="opacity:.8">(TikFinity ws://127.0.0.1:21213 · Ganggu vs Bantu)</small></span>
+              </label>
             </div>
           </details>
           <details id="lt-home-guide" data-home-disclosure>
@@ -1088,6 +1092,18 @@ export class GameUI {
           ? '🎬 Mode Streamer aktif — 100% Audio Bebas DMCA & HUD aman facecam.'
           : 'Mode Streamer dimatikan.',
         3000,
+      );
+    });
+    screen.querySelector<HTMLInputElement>('#lt-toggle-tiktok-live')?.addEventListener('change', (ev) => {
+      const active = (ev.currentTarget as HTMLInputElement).checked;
+      document.body.dataset.tiktokLive = active ? '1' : '0';
+      if (active) document.body.classList.add('lt-streamer-mode');
+      trackCommercialEvent('tiktok_live_toggle', { active });
+      this.showToast(
+        active
+          ? '📺 Mode TikTok Live Interaktif aktif! Penonton bisa kirim gift/komen (!lampu, !bos, !pocong, !bantu) saat shift dimulai.'
+          : 'Mode TikTok Live Interaktif dimatikan.',
+        3600,
       );
     });
     let started = false;

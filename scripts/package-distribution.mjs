@@ -21,6 +21,12 @@ const bundles = [
     buildHint: 'npm run build:portal',
   },
   {
+    id: 'yandex',
+    src: 'dist-yandex',
+    out: path.join(releaseDir, `lembur-terakhir-yandex-playhop-v${pkg.version}.zip`),
+    buildHint: 'npm run build:yandex',
+  },
+  {
     id: 'web-full',
     src: 'dist',
     out: path.join(releaseDir, `lembur-terakhir-full-web-v${pkg.version}.zip`),

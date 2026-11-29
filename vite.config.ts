@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { offlineBuild } from './scripts/offline-build';
 import { publicDemoBuild } from './scripts/public-demo-build';
 import { portalArcadeBuild } from './scripts/portal-build';
+import { yandexPlayhopBuild } from './scripts/yandex-build';
 
 export default defineConfig(({ mode }) => {
   const outDir =
@@ -9,9 +10,11 @@ export default defineConfig(({ mode }) => {
       ? 'dist-demo'
       : mode === 'portal'
         ? 'dist-portal'
-        : mode === 'android'
-          ? 'dist-android'
-          : 'dist';
+        : mode === 'yandex'
+          ? 'dist-yandex'
+          : mode === 'android'
+            ? 'dist-android'
+            : 'dist';
   return {
     base: './',
     define:
@@ -21,6 +24,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       ...(mode === 'demo' ? [publicDemoBuild()] : []),
       ...(mode === 'portal' ? [portalArcadeBuild()] : []),
+      ...(mode === 'yandex' ? [yandexPlayhopBuild()] : []),
       offlineBuild(),
     ],
     server: {

@@ -208,3 +208,31 @@ Play Demo (EN): https://lembur-terakhir.ariepologeek.workers.dev/?lang=en
 - **Instant Browser Demo (ID):** `https://lembur-terakhir.ariepologeek.workers.dev/`
 - **Instant Browser Demo (EN):** `https://lembur-terakhir.ariepologeek.workers.dev/?lang=en`
 - **Media Assets (Logo, Key Art, Screenshots, B-Roll):** `[Insert Google Drive / Presskit URL]`
+
+
+---
+
+## Verified 2025/2026 Press, Scout & Portal Submission Directory
+
+### Global "Patient Zero" Scouts & Horror Press (Highest Ripple Effect)
+- **Alpha Beta Gamer** *(scraped daily by major YouTubers)*: `Admin@alphabetagamer.com`
+- **Rely on Horror**: `team@relyonhorror.com`
+- **Bloody Disgusting**: `https://bloody-disgusting.com/contact/`
+- **DreadXP**: `https://dreadxp.com` → *Pitch Us!*
+- **CaseOh Suggestions**: `discord.gg/caseoh` *(game suggestion channel; do NOT spam sponsorship email)*
+- **Kubz Scouts**: `@JayKubzScouts` (X/Twitter)
+
+### Indonesian Creators, VTubers & Gaming Media
+- **MiawAug**: `miawaug@gmail.com` — Subject: `Game Submission - Lembur Terakhir - Indonesian Office Horror Game`
+- **MauMain (YouTube)**: Niche Indonesian indie/itch.io psychological horror channel
+- **Windah Basudara**: `@windahbasudara` (Instagram DM / management)
+- **Gamebrott**: `pr@gamebrott.com` (Partnership: `info@gamebrott.com`)
+- **Jagat Play**: `jagat@jagatreview.com`
+- **The Lazy Monday**: `thelazymonday@gmail.com` / `@thelazymonday`
+- **Communities**: GameDevID (FB & Discord), Indie Games Group Indonesia (AGI Discord), `r/itchio`, `r/HorrorGaming`, `r/indonesia`
+
+### Non-Exclusive WebGL Portals (Stackable with itch.io & CrazyGames)
+- **Yandex Games / Playhop** (`npm run package:yandex` → `release/lembur-terakhir-yandex-playhop-v89.0.0.zip`): `https://games.yandex.com/console` & `https://playhop.com/developers` (50–70% rev-share)
+- **GameJolt**: `https://gamejolt.com` (Creator Dashboard — upload `lembur-terakhir-itch-demo-v89.0.0.zip` HTML5 + Full PC)
+- **Lagged**: `https://lagged.app/developers/signup` (50% Google AdSense monthly payout)
+- **Newgrounds**: `https://www.newgrounds.com` (upload HTML5 Demo ZIP)

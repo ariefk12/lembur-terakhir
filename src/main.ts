@@ -183,6 +183,7 @@ import { disposeObject3D } from './dispose-three';
 import { submitDailyLeaderboard } from './daily-leaderboard';
 import { monetization } from './monetization-sdk';
 import { getEquippedSkinDef, recordDailyStreakParticipation } from './cosmetics';
+import { TikTokLiveBridge, type LiveEventPayload } from './tiktok-live-bridge';
 import {
   ACHIEVEMENTS_LIST,
   AchievementDef,
@@ -454,6 +455,7 @@ class LemburTerakhirGame {
   private westActionsUsedOnFloor: string[] = [];
   private campusPatrol: CampusStationId[] = [];
   private horrorFearPulse = 0;
+  private tiktokLive: TikTokLiveBridge;
   private episode = createEpisode();
   private outdoor=createOutdoor();
   private slots=new SaveSlotStore(gameStorage);
@@ -902,6 +904,7 @@ class LemburTerakhirGame {
     this.controls.resetPose(this.world.spawnPoint, this.world.spawnRotationY);
     this.state.playerPos = this.controls.getPlayerPos();
     this.applyGraphicsQuality(this.config.graphicsQuality || 'medium', false);
+    this.tiktokLive = new TikTokLiveBridge({ onAction: (ev) => this.handleTikTokLiveEvent(ev) });
     void monetization.init();
 
     // Initialize UI with full v6.0 callbacks
@@ -3191,6 +3194,32 @@ class LemburTerakhirGame {
       this.saveRunCheckpoint();this.terminalUI.showEnding(this.terminal);
     }
   }
+  private handleTikTokLiveEvent(ev: LiveEventPayload): void {
+    if (this.state.phase !== 'playing' || this.sessionPaused) return;
+    if (ev.action === 'blackout') {
+      this.horrorFearPulse = this.reducedEffects ? 0 : 0.7;
+      this.audio.play('weird_hum');
+      if (this.controls.getFlashlightMode() !== 'off') this.controls.toggleFlashlight();
+      this.ui.showDanger(`📺 @${ev.viewer}: ${ev.triggerLabel}`, 3400);
+    } else if (ev.action === 'boss_call') {
+      this.state.sanity = Math.max(5, this.state.sanity - 8);
+      this.audio.play('phone_ring');
+      this.ui.showDanger(`📺 @${ev.viewer}: ${ev.triggerLabel} (−8% Kewarasan)`, 3600);
+    } else if (ev.action === 'spawn_ghost') {
+      this.state.sanity = Math.max(5, this.state.sanity - 12);
+      this.horrorFearPulse = this.reducedEffects ? 0 : 1;
+      this.audio.play('jumpscare');
+      this.ui.triggerGhostAmbushFlash(`LIVE @${ev.viewer}`, this.reducedEffects);
+      this.ui.showDanger(`📺 @${ev.viewer}: ${ev.triggerLabel} (−12% Kewarasan)`, 3800);
+    } else if (ev.action === 'help_rescue') {
+      this.state.caffeine = Math.min(100, this.state.caffeine + 20);
+      this.state.sanity = Math.min(100, this.state.sanity + 12);
+      this.state.cameraBattery += 1;
+      this.audio.play('vending_buy');
+      this.ui.showToast(`📺 @${ev.viewer}: ${ev.triggerLabel}`, 3400);
+    }
+    this.ui.updateHUD(this.state, this.config);
+  }
   private disposeDetachedChapterWorlds(): void {
     if (this.hotelWorld) {
       this.hotelWorld.reset();
@@ -3235,6 +3264,8 @@ class LemburTerakhirGame {
     this.ui.clearNotices();
     this.runId = `shift-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
     this.controls.setFlashlightTint(getEquippedSkinDef().colorHex);
+    if (document.body.dataset.tiktokLive === '1') this.tiktokLive.start();
+    else this.tiktokLive.stop();
     monetization.gameplayStart();
     this.simulationElapsed = 0; this.checkpointElapsed = 0;
     const mode: GameMode = customConfig.gameMode || 'normal';
