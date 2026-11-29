@@ -12,7 +12,7 @@ protocol.registerSchemesAsPrivileged([{scheme:'lembur',privileges:{standard:true
 const origin = 'lembur://game';
 const root = path.join(__dirname, 'web');
 const localURL = value => {try {const u=new URL(value);return u.protocol==='lembur:'&&u.hostname==='game'&&!u.port&&!u.username&&!u.password;} catch {return false;}};
-const ALLOWED_EXTERNAL_HOSTS = new Set(['lemburterakhir.id','www.lemburterakhir.id','lynk.id','itch.io','lemburterakhir.itch.io','store.steampowered.com','trakteer.id','saweria.co','play.google.com','discord.gg','discord.com']);
+const ALLOWED_EXTERNAL_HOSTS = new Set(['lemburterakhir.id','www.lemburterakhir.id','lynk.id','itch.io','ariefk12.itch.io','lemburterakhir.itch.io','store.steampowered.com','trakteer.id','saweria.co','play.google.com','discord.gg','discord.com']);
 const allowedExternalURL = value => {try {const u=new URL(value);return u.protocol==='https:'&&ALLOWED_EXTERNAL_HOSTS.has(u.hostname);} catch {return false;}};
 let window;
 function createWindow(){
