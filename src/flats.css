@@ -1,0 +1,9 @@
+#flats77-hud{position:fixed;z-index:66;left:max(.5rem,env(safe-area-inset-left));top:calc(env(safe-area-inset-top) + 4.4rem);width:min(49vw,240px);max-height:50dvh;overflow:auto;border:1px solid #a0b6a1;border-radius:6px;padding:5px;background:#142d29eb;color:#fff2d8;font:600 12px/1.3 system-ui}
+#flats77-hud[hidden]{display:none}.flats77-row{display:flex;align-items:center;gap:5px}.flats77-row span{min-width:0;overflow-wrap:anywhere}.flats77-pad{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+#flats77-hud button{border:1px solid #8ea696;border-radius:4px;color:#ffedcc;background:#28463d;font:inherit;min-height:40px;padding:3px;cursor:pointer}
+#flats77-hud .flats77-row button{min-width:32px;min-height:32px}#flats77-hud button[aria-pressed=true]{background:#765332;border-color:#f2ce8c}
+#flats77-hud progress{width:100%;height:7px;accent-color:#edc281}.flats77-hauling :is(#lt20-objective,#lt-focus-objective-peek,#lt-interact-prompt){display:none!important}
+#flats77-dialog{margin:auto;max-width:31rem}#flats77-dialog button{min-height:44px}#flats77-dialog p{overflow-wrap:anywhere}
+@media(max-height:470px){#flats77-hud{top:2.6rem;width:225px;max-height:52dvh}.flats77-pad{grid-template-columns:repeat(3,1fr)}#flats77-hud button{min-height:32px}#flats77-dialog canvas{max-height:19vh;object-fit:contain}}
+
+#flats77-hud kbd{font:10px monospace;color:#d9ccb1}

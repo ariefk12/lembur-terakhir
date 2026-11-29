@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Settings backup export regression</title>
+<div id="lt-settings-modal"><div class="lt-settings-body"></div></div>
+<details id="lt-home-settings"><summary>Pengaturan</summary><div class="lt-home-detail-body"></div></details>
+<script type="module">
+  import { createScopedStorage, gameStorage } from '../src/game-storage';
+  import { IS_DEMO } from '../src/demo-config';
+  import { checkpointProfileStamp } from '../src/checkpoint';
+  import { profile, checkpoint } from './checkpoint-fixture.js';
+  import { checkBackupTraversal } from './backup-traversal.js';
+
+  function testStorage() {
+    return createScopedStorage(() => sessionStorage, crypto.randomUUID() + ':');
+  }
+  // Also isolate this fixture when opened by hand on a running dev server.
+  let origin = testStorage();
+  Object.defineProperty(window, 'localStorage', { get: () => origin });
+
+  function equal(actual, expected, label) {
+    if (actual !== expected) throw Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+  function snapshot(storage) {
+    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).sort();
+    return Object.fromEntries(keys.map(key => [key, storage.getItem(key)]));
+  }
+
+  function selectFile(section, file) {
+    if (section instanceof HTMLDetailsElement && !section.open) section.querySelector('summary').click();
+    const input = section.querySelector('[data-save-file]');
+    let opened = false;
+    input.addEventListener('click', event => {
+      event.preventDefault(); // Supply a File in place of the native chooser.
+      opened = true;
+      const selection = new DataTransfer();
+      selection.items.add(file);
+      input.files = selection.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, { once: true });
+    section.querySelector('[data-save-import]').click();
+    equal(opened, true, 'Settings opened its import picker');
+    return input;
+  }
+  async function observeImports(accept, operation) {
+    const previousConfirm = window.confirm;
+    const activity = { confirmations: [], reloads: 0 };
+    function recordReload(event) {
+      if (event.navigationType === 'reload') {
+        activity.reloads++;
+        event.preventDefault();
+      }
+    }
+    window.confirm = message => { activity.confirmations.push(message); return accept; };
+    navigation.addEventListener('navigate', recordReload);
+    try {
+      await operation(activity);
+      return activity;
+    } finally {
+      navigation.removeEventListener('navigate', recordReload);
+      window.confirm = previousConfirm;
+    }
+  }
+  async function chooseBackup(file, { accept = true, afterSelection } = {}) {
+    return observeImports(accept, async () => {
+      const input = selectFile(document.querySelector('#lt-home-settings'), file);
+      afterSelection?.();
+      do { await new Promise(requestAnimationFrame); } while (input.files.length);
+    });
+  }
+
+  function pendingFile(section, name) {
+    const file = new File([], name, { type: 'application/json' });
+    let resolve, reject;
+    file.text = () => new Promise((yes, no) => { resolve = yes; reject = no; });
+    const input = selectFile(section, file);
+    equal(typeof resolve, 'function', name + ' read started');
+    return {
+      file, input,
+      async finish(text) { resolve(text); await new Promise(requestAnimationFrame); },
+      async fail() { reject(new Error('Synthetic stale read failure')); await new Promise(requestAnimationFrame); },
+    };
+  }
+
+  async function checkWrongModeImport(file, expectedMessage) {
+    const before = JSON.stringify(snapshot(gameStorage));
+    const { confirmations, reloads } = await chooseBackup(file);
+    equal(confirmations.length, 0, 'wrong-mode restore confirmations');
+    equal(reloads, 0, 'wrong-mode reload attempts');
+    equal(JSON.stringify(snapshot(gameStorage)), before, 'progress after wrong-mode import');
+    const help = document.querySelector('#lt-home-settings [data-install-help]');
+    equal(help.checkVisibility(), true, 'import guidance visible in Settings');
+    equal(help.innerText, expectedMessage, 'wrong-mode message');
+  }
+
+  window.runTest = async () => {
+    const { startLocalizedGame } = await import('../src/full-language');
+    const { InstallUI } = await import('../src/install-ui');
+    const { GameUI } = await import('../src/ui');
+    const { SaveSlotStore, slotStorageKey } = await import('../src/save-slots');
+    const { exportProgress, parseProgress, importProgress } = await import('../src/save-transfer');
+    await new Promise(resolve => startLocalizedGame(resolve));
+    const language = new URLSearchParams(location.search).get('lang');
+    equal(document.documentElement.lang, language, 'selected language');
+    const en = language === 'en';
+    const scope = IS_DEMO ? 'demo' : 'full';
+    const demoSuffix = IS_DEMO ? '-demo' : '';
+    const prompt = en ? "Replace Lembur Terakhir's progress in this browser with the selected backup?" :
+      'Ganti progres Lembur Terakhir di browser ini dengan cadangan yang dipilih?';
+    const confirmText = (name, time) => `${prompt}\n\n${time}\n${name}`;
+    const recordedTime = ms => `${en ? 'Backup created on' : 'Cadangan dibuat pada'} 5 Apr 2025, 06:07:08.${ms} UTC`;
+    const unavailable = en ? 'Backup date and time unavailable.' : 'Tanggal dan waktu cadangan tidak tersedia.';
+    gameStorage.setItem('lembur_terakhir_player_profile_v3', JSON.stringify(profile, null, 2) + '\n');
+    const slots = new SaveSlotStore(gameStorage);
+    for (const savedAt of [100, 200]) equal(slots.write(checkpoint(savedAt)), true, 'create test slot');
+    let atHome = true, interruptionCount = 0;
+    const ui = new GameUI({});
+    new InstallUI(() => atHome, undefined, message => {
+      interruptionCount++;
+      ui.showToast(message);
+    }).update();
+
+    const otherMode = IS_DEMO ? 'full' : 'demo';
+    const otherStorage = testStorage();
+    const profileKey = 'lembur_terakhir_player_profile_v3';
+    const otherProfile = JSON.stringify({ ...profile, walletRp: 750 });
+    otherStorage.setItem(profileKey, otherProfile);
+    const otherBackup = exportProgress(otherStorage, otherMode);
+    equal(parseProgress(otherBackup, otherMode)[profileKey], otherProfile, 'backup valid in its original mode');
+    const wrongModeMessage = en ? 'Open the demo to import a demo backup, or open the full game to import a full-game backup.' :
+      'Cadangan demo dan permainan lengkap tidak bisa saling ditukar. Buka mode yang sesuai.';
+    await checkWrongModeImport(new File([otherBackup], otherMode + '.json', { type: 'application/json' }), wrongModeMessage);
+
+    let download;
+    HTMLAnchorElement.prototype.click = function () {
+      download = { name: this.download, text: fetch(this.href).then(response => response.text()) };
+    };
+    const results = [], captured = [];
+    const recordedAt = [123, 456, 789].map(ms => Date.UTC(2025, 3, 5, 6, 7, 8, ms));
+    for (const scenario of ['healthy', 'fallback', 'unrestorable']) {
+      if (scenario === 'fallback') gameStorage.setItem(slotStorageKey(1), '  {damaged primary\r\n');
+      if (scenario === 'unrestorable') gameStorage.setItem(slotStorageKey(1, true), ' {damaged fallback\t');
+      const before = snapshot(gameStorage);
+      const expectedEntries = Object.entries(before).filter(([key]) => key.startsWith('lembur_terakhir_'));
+      download = undefined;
+      const now = Date.now;
+      Date.now = () => recordedAt[captured.length];
+      try { document.querySelector('[data-save-export]').click(); } finally { Date.now = now; }
+      const file = await download.text;
+      equal(JSON.parse(file).exportedAt, recordedAt[captured.length], 'recorded export instant');
+      captured.push({ name: download.name, file });
+      const entries = JSON.parse(file).entries;
+      equal(Object.keys(entries).length, expectedEntries.length, 'export key count');
+      for (const [key, raw] of expectedEntries) equal(entries[key], raw, scenario + ' bytes for ' + key);
+      equal(JSON.stringify(snapshot(gameStorage)), JSON.stringify(before), 'source storage after export');
+
+      if (scenario === 'unrestorable') {
+        let rejection;
+        try { parseProgress(file, scope); } catch (error) { rejection = error.message; }
+        equal(rejection, 'Slot 1 dan cadangannya tidak dapat dimuat. Pilih file cadangan lain.', 'import rejection');
+      } else {
+        const target = testStorage();
+        importProgress(target, parseProgress(file, scope), scope);
+        equal(new SaveSlotStore(target).read(1)?.savedAt, scenario === 'healthy' ? 200 : 100, 'restored checkpoint');
+        for (const [key, raw] of expectedEntries) equal(target.getItem(key), raw, 'imported bytes for ' + key);
+      }
+      results.push([download.name, document.querySelector('[data-save-export-status]')?.textContent]);
+    }
+    const renamed = `lembur-terakhir-progres${demoSuffix}.json`;
+    const beforeReview = JSON.stringify(snapshot(gameStorage));
+    const firstReview = await chooseBackup(new File([captured[0].file], renamed), { accept: false });
+    const secondReview = await chooseBackup(new File([captured[1].file], renamed), { accept: false });
+    equal(JSON.stringify([captured[0].name !== captured[1].name, firstReview.confirmations[0] !== secondReview.confirmations[0]]),
+      JSON.stringify([true, true]), 'distinct recorded instants give distinct download names and same-name restore confirmations');
+    equal(JSON.stringify([firstReview, secondReview]), JSON.stringify([123, 456].map(ms => ({
+      confirmations: [confirmText(renamed, recordedTime(ms))], reloads: 0,
+    }))), 'same-name restore confirmations show their exact recorded UTC date and time');
+    equal(JSON.stringify(snapshot(gameStorage)), beforeReview, 'canceling both renamed backups preserves the exact saved bytes');
+    const rejectedRecovery = await chooseBackup(new File([captured[2].file], captured[2].name));
+    equal(JSON.stringify(rejectedRecovery), JSON.stringify({ confirmations: [], reloads: 0 }), 'unrestorable file is rejected before confirmation');
+    equal(JSON.stringify(snapshot(gameStorage)), beforeReview, 'rejected file preserves the exact saved bytes');
+    const ready = en ? 'This backup passed the import checks.' : 'File cadangan ini lolos pemeriksaan impor.';
+    const recovery = en ? 'The game cannot import this file. Keep it for manual recovery and choose another backup to restore progress.' :
+      'Game tidak dapat mengimpor file ini. Simpan untuk pemulihan manual dan pilih cadangan lain untuk memulihkan progres.';
+    const filename = (kind, ms) => `lembur-terakhir-${kind}${demoSuffix}-2025-04-05T06-07-08-${ms}Z.json`;
+    equal(JSON.stringify(results), JSON.stringify([[filename('progres', 123), ready], [filename('progres', 456), ready], [filename('recovery', 789), recovery]]),
+      'Settings downloads and messages for healthy, fallback and unrestorable files');
+    const fresh = captured[0];
+    const acceptedFresh = await chooseBackup(new File([fresh.file], fresh.name, { type: 'application/json' }));
+    equal(JSON.stringify(acceptedFresh), JSON.stringify({ confirmations: [confirmText(fresh.name, recordedTime(123))], reloads: 1 }),
+      'fresh Settings export restores through the normal confirmation');
+    const stored = Object.entries(snapshot(gameStorage)).filter(([key]) => key.startsWith('lembur_terakhir_'));
+    const restored = JSON.parse(fresh.file).entries;
+    equal(stored.length, Object.keys(restored).length, 'restored Settings export key count');
+    for (const [key, raw] of stored) equal(raw, restored[key], 'restored Settings export bytes for ' + key);
+    equal(slots.read(1)?.savedAt, 200, 'fresh Settings export restored the original primary');
+
+    const backupText = exportProgress(otherStorage, scope, recordedAt[2]);
+    const validFile = new File([backupText], 'valid.json', { type: 'application/json' });
+    const delayedFile = new File([backupText], 'delayed.json', { type: 'application/json' });
+    let finishRead;
+    delayedFile.text = () => new Promise(resolve => { finishRead = resolve; });
+    const home = document.querySelector('#lt-home-settings');
+    let shiftSave;
+    const interrupted = await chooseBackup(delayedFile, { afterSelection() {
+      equal(typeof finishRead, 'function', 'file read already started on Home');
+      atHome = false;
+      home.remove();
+      equal(slots.write(checkpoint(300)), true, 'save current shift while the file is being read');
+      shiftSave = JSON.stringify(snapshot(gameStorage));
+      finishRead(backupText);
+    } });
+    equal(JSON.stringify({ ...interrupted, keptSave: JSON.stringify(snapshot(gameStorage)) === shiftSave }),
+      JSON.stringify({ confirmations: [], reloads: 0, keptSave: true }), 'restore that finished during a shift');
+    const notice = document.querySelector('.lt-toast-banner.is-visible[role="status"]');
+    equal(notice?.checkVisibility(), true, 'visible notice after Home was removed');
+    equal(notice.innerText, en ? 'Import canceled because a shift has started. Save and return to Home to import your backup.' :
+      'Impor dibatalkan karena shift sudah dimulai. Simpan dan kembali ke beranda untuk mengimpor cadangan.', 'notice during the shift');
+
+    atHome = true;
+    document.body.append(home);
+    const validPrompt = confirmText('valid.json', recordedTime(789));
+    const canceled = await chooseBackup(validFile, { accept: false });
+    equal(JSON.stringify(canceled), JSON.stringify({ confirmations: [validPrompt], reloads: 0 }), 'canceled Home import');
+    equal(JSON.stringify(snapshot(gameStorage)), shiftSave, 'cancel preserves current progress');
+    const accepted = await chooseBackup(validFile);
+    equal(JSON.stringify(accepted), JSON.stringify({ confirmations: [validPrompt], reloads: 1 }), 'confirmed Home import');
+    equal(gameStorage.getItem(profileKey), otherProfile, 'confirmed import restores selected profile');
+    equal(gameStorage.getItem(slotStorageKey(1)), null, 'confirmed import replaces old slot');
+    const legacy = JSON.parse(backupText);
+    delete legacy.exportedAt;
+    if (!IS_DEMO) delete legacy.scope;
+    const legacyProfile = JSON.stringify({ ...profile, walletRp: 751 });
+    legacy.entries[profileKey] = legacyProfile;
+    const legacyName = `lembur-terakhir-progres${demoSuffix}-1999-01-02T03-04-05-000Z.json`;
+    const legacyFile = new File([JSON.stringify(legacy)], legacyName);
+    const legacyPrompt = confirmText(legacyName, unavailable);
+    const beforeLegacy = JSON.stringify(snapshot(gameStorage));
+    const canceledLegacy = await chooseBackup(legacyFile, { accept: false });
+    equal(JSON.stringify(canceledLegacy), JSON.stringify({ confirmations: [legacyPrompt], reloads: 0 }), 'legacy Cancel uses no timestamp from the filename');
+    equal(JSON.stringify(snapshot(gameStorage)), beforeLegacy, 'legacy Cancel preserves all saved bytes');
+    const invalidTimeFile = new File([JSON.stringify({ ...legacy, exportedAt: 9_000_000_000_000_000 })], legacyName);
+    const invalidTime = await chooseBackup(invalidTimeFile, { accept: false });
+    equal(JSON.stringify(invalidTime), JSON.stringify(canceledLegacy), 'an out-of-range timestamp is unavailable');
+    const acceptedLegacy = await chooseBackup(legacyFile);
+    equal(JSON.stringify(acceptedLegacy), JSON.stringify({ confirmations: [legacyPrompt], reloads: 1 }), 'valid legacy backup can still be restored');
+    equal(gameStorage.getItem(profileKey), legacyProfile, 'legacy restore writes the selected profile exactly');
+
+    function makeBackup(savedAt) {
+      const source = testStorage(), sourceProfile = { ...profile, walletRp: savedAt };
+      source.setItem(profileKey, JSON.stringify(sourceProfile));
+      const cp = checkpoint(savedAt);
+      cp.profileStamp = checkpointProfileStamp(sourceProfile);
+      equal(new SaveSlotStore(source).write(cp), true, 'seed distinct backup ' + savedAt);
+      return exportProgress(source, scope, recordedAt[savedAt === 101 ? 0 : 1]);
+    }
+    const a = makeBackup(101), b = makeBackup(202);
+    const panel = document.querySelector('#lt-settings-modal');
+    const homeHelp = home.querySelector('[data-install-help]'), panelHelp = panel.querySelector('[data-install-help]');
+    homeHelp.textContent = panelHelp.textContent = '';
+
+    const overlap = await observeImports(true, async () => {
+      const first = pendingFile(home, 'A.json'), newest = pendingFile(home, 'B.json');
+      await newest.finish(b);
+      await first.finish(a);
+    });
+    equal(JSON.stringify([overlap.confirmations.length, overlap.reloads, JSON.parse(gameStorage.getItem(profileKey)).walletRp, slots.read(1)?.savedAt]),
+      JSON.stringify([1, 1, 202, 202]), 'same picker, B then A settled: confirmations, reloads, wallet, checkpoint');
+    const expectedPrompt = confirmText('B.json', recordedTime(456));
+    equal(overlap.confirmations[0], expectedPrompt, 'confirmation identifies B in the selected language');
+    const afterB = JSON.stringify(snapshot(gameStorage));
+    const canceledPair = await observeImports(false, async () => {
+      const first = pendingFile(panel, 'A.json'), newest = pendingFile(home, 'B.json');
+      await newest.finish(b);
+      await first.finish(a);
+    });
+    equal(JSON.stringify(canceledPair), JSON.stringify({ confirmations: [expectedPrompt], reloads: 0 }), 'canceling B across pickers leaves A superseded');
+    equal(JSON.stringify(snapshot(gameStorage)), afterB, 'canceled selection kept all progress');
+
+    await observeImports(true, async activity => {
+      const first = pendingFile(home, 'A.json'), newest = pendingFile(panel, 'B.json');
+      await first.finish(a);
+      equal(activity.confirmations.length, 0, 'valid A cannot ask while B is pending');
+      equal(activity.reloads, 0, 'no reload while B is pending');
+      equal(JSON.stringify(snapshot(gameStorage)), afterB, 'valid A cannot touch the profile or slot');
+      await newest.finish(b);
+      equal(JSON.stringify(activity), JSON.stringify({ confirmations: [expectedPrompt], reloads: 1 }), 'only B restores when A finishes first');
+    });
+
+    await observeImports(false, async activity => {
+      const first = pendingFile(home, 'A.json'), newest = pendingFile(home, 'B.json');
+      await first.fail();
+      equal(homeHelp.textContent, '', 'stale read rejection stays silent');
+      equal(newest.input.files[0], newest.file, 'stale cleanup leaves the new selection intact');
+      equal(activity.confirmations.length, 0, 'B still pending');
+      await newest.finish(b);
+      equal(newest.input.files.length, 0, 'finished input is ready for another selection');
+      equal(JSON.stringify(activity), JSON.stringify({ confirmations: [expectedPrompt], reloads: 0 }), 'B can still be reviewed and canceled');
+    });
+    const invalid = await observeImports(true, async () => {
+      const first = pendingFile(home, 'A.json'), newest = pendingFile(panel, 'B.json');
+      await newest.finish(otherBackup);
+      await first.finish('{}');
+    });
+    equal(homeHelp.textContent, '', 'stale invalid file did not report an error');
+    equal(panelHelp.innerText, wrongModeMessage, 'only newest picker reports its mode error');
+    equal(JSON.stringify(invalid), JSON.stringify({ confirmations: [], reloads: 0 }), 'wrong-mode B cannot restore');
+    equal(JSON.stringify(snapshot(gameStorage)), afterB, 'read failures and wrong-mode file preserve progress');
+
+    const beforeShift = interruptionCount;
+    const shift = await observeImports(true, async () => {
+      const first = pendingFile(home, 'A.json'), newest = pendingFile(panel, 'B.json');
+      equal(first.input.files.length, 0, 'superseded picker is ready for another selection');
+      atHome = false;
+      await first.finish(a);
+      equal(interruptionCount, beforeShift, 'stale read during shift stays silent');
+      equal(homeHelp.textContent, '', 'stale picker leaves its status alone during shift');
+      await newest.finish(b);
+    });
+    equal(interruptionCount, beforeShift + 1, 'only current read reports a shift interruption');
+    equal(JSON.stringify(shift), JSON.stringify({ confirmations: [], reloads: 0 }), 'neither read can restore during a shift');
+    equal(JSON.stringify(snapshot(gameStorage)), afterB, 'shift guard preserves the current profile and slot');
+    atHome = true;
+    return checkBackupTraversal(scope, storage => { origin = storage; }, () => {
+      download = undefined;
+      home.querySelector('[data-save-export]').click();
+      return download.text;
+    }, text => chooseBackup(new File([text], 'traversal.json', { type: 'application/json' })));
+  };
+</script>
+</html>

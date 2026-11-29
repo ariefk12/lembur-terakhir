@@ -1,0 +1,54 @@
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog) {
+  position: fixed; inset: 0; margin: auto; box-sizing: border-box; width: min(93vw,32rem);
+  max-height: 86dvh; overflow: hidden; padding: .8rem 1rem;
+  color: #f0e9d7; background: #273831; border: 1px solid #b6a285; border-radius: .55rem;
+  font: 500 .95rem/1.47 system-ui,sans-serif; touch-action: pan-y;
+}
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog)[open] { display: flex; flex-direction: column; }
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog) :is(.library-content,.sign-content) { min-height: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog) :is(.library-content,.sign-content):focus-visible { outline: 2px solid #ffe2a4; outline-offset: -2px; }
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog) :is(.library-toolbar,.sign-toolbar) { flex: none; display: flex; flex-wrap: wrap; gap: .38rem; margin-top: .55rem; }
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog)::backdrop { background: #151c1aaf; }
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog):is(.library-large,.sign-large) { font-size: 1.21rem; }
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog) h2 { margin: .1rem 0 .48rem; font-size: 1.2em; }
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog) canvas { display: block; width: 100%; height: auto; border-radius: .3rem; }
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog) p { margin: .5rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog) canvas[hidden], :is(#pottery87-dialog,#library85-dialog,#sign86-dialog) p:empty, :is(#pottery87-dialog,#library85-dialog,#sign86-dialog) div:empty,
+:is(#pottery87-hud,#library85-hud,#sign86-hud) :is(.library-danger,.sign-danger):empty, :is(#pottery87-hud,#library85-hud,#sign86-hud)[hidden], :is(#pottery87-hud,#library85-hud,#sign86-hud) [hidden] { display: none; }
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog) :is(.library-cue,.sign-cue) { color: #ffe2a6; }
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog) :is(.library-actions,.sign-actions) { display: flex; flex-wrap: wrap; gap: .38rem; margin: .55rem 0; }
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog) button, :is(#pottery87-hud,#library85-hud,#sign86-hud) button {
+  color: #fcf1d8; background: #385043; border: 1px solid #b5a183; border-radius: .32rem;
+  padding: .36rem .52rem; min-height: 2.45rem; font: inherit; touch-action: manipulation; cursor: pointer;
+}
+:is(#pottery87-dialog,#library85-dialog,#sign86-dialog) button:focus-visible, :is(#pottery87-hud,#library85-hud,#sign86-hud) button:focus-visible { outline: 2px solid #ffe2a4; outline-offset: 1px; }
+:is(#pottery87-hud,#library85-hud,#sign86-hud) {
+  position: fixed; top: max(3.6rem,calc(env(safe-area-inset-top) + 3.15rem));
+  left: max(.38rem,env(safe-area-inset-left)); z-index: 62; display: flex; flex-direction: column; align-items: flex-start;
+  gap: .2rem; max-width: min(96vw,38rem); font: 600 .73rem/1.2 system-ui,sans-serif; pointer-events: none;
+}
+:is(#pottery87-hud,#library85-hud,#sign86-hud) div { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: .2rem; }
+:is(#pottery87-hud,#library85-hud,#sign86-hud) button {
+  pointer-events: auto; background: #2f4940c2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+:is(#pottery87-hud,#library85-hud,#sign86-hud) :is(:is(.library-goal,.sign-goal),.library-book,:is(.library-danger,.sign-danger)) {
+  color: #f8edce; background: #182a24cf; border-radius: .25rem; padding: .32rem .4rem;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+:is(#pottery87-hud,#library85-hud,#sign86-hud) :is(.library-goal,.sign-goal) { max-width: min(40vw,17rem); }
+:is(#pottery87-hud,#library85-hud,#sign86-hud) :is(.library-danger,.sign-danger) { color: #ffdc93; }
+:is(#pottery87-hud,#library85-hud,#sign86-hud) :is([data-pottery-act=near],[data-library-act=near],[data-sign-act=near]) { max-width: min(42vw,16rem); }
+body:is(.pottery87-walking,.library85-walking,.sign86-walking) #lt-focus-objective-peek { visibility: hidden !important; }
+@media (max-height:480px) {
+  :is(#pottery87-dialog,#library85-dialog,#sign86-dialog) { max-height: 93dvh; }
+  :is(#pottery87-dialog,#library85-dialog,#sign86-dialog) canvas { width: min(100%,59dvh); margin: auto; }
+  :is(#pottery87-hud,#library85-hud,#sign86-hud) { top: 2.8rem; }
+}
+
+#sign86-dialog { background:#293638; border-color:#b8a481; }
+#sign86-hud button { background:#2b4547d9; }
+
+#pottery87-dialog { background:#382e29; border-color:#cda683; }
+#pottery87-hud button { background:#493b31e3; }
+#pottery87-hud .sign-danger { max-width:min(62vw,22rem); }
+#pottery87-hud [data-pottery-act=hold], #pottery87-dialog [data-pottery-act=hold] { user-select:none; -webkit-user-select:none; }

@@ -1,0 +1,373 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Album photo retention</title>
+<script type="module">
+  import { ALBUM_KEY, ALBUM_BACKUP_KEY, ALBUM_IMAGE_PREFIX, ALBUM_LIMITS, InvestigationAlbumStore } from '../src/investigation-album';
+  import { CHECKPOINT_KEY } from '../src/checkpoint';
+  import { startLocalizedGame } from '../src/full-language';
+  import { createScopedStorage } from '../src/game-storage';
+  import { InvestigationAlbumUI } from '../src/investigation-album-ui';
+  import { checkpoint } from './checkpoint-fixture.js';
+
+  function check(ok, label) { if (!ok) throw Error(label); }
+  function equal(actual, expected, label) {
+    if (actual !== expected) throw Error(label + ': expected ' + expected + ', got ' + actual);
+  }
+  function noisePNG(width = 256, height = 192, seed = 12345) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext('2d'), pixels = ctx.createImageData(canvas.width, canvas.height);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      pixels.data[i] = seed >>> 24;
+      pixels.data[i + 1] = (seed >>> 16) & 255;
+      pixels.data[i + 2] = (seed >>> 8) & 255;
+      pixels.data[i + 3] = 255;
+    }
+    ctx.putImageData(pixels, 0, 0);
+    return canvas.toDataURL('image/png');
+  }
+  async function withNativeAlbum(runId, verify) {
+    const storage = createScopedStorage(() => localStorage, crypto.randomUUID() + ':');
+    const reload = () => new InvestigationAlbumStore(storage);
+    const store = reload();
+    const save = (imageDataUrl, capturedAt) => store.savePhoto({ imageDataUrl, timestamp: '03:10', floor: 3, hasAnomaly: false },
+      { runId, room: 'office', capturedAt });
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 2;
+    const ctx = canvas.getContext('2d');
+    const png = color => {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 2, 2);
+      return canvas.toDataURL('image/png');
+    };
+    try {
+      const progress = JSON.stringify(checkpoint(100, 3));
+      storage.setItem(CHECKPOINT_KEY, progress);
+      for (let i = 0; i < ALBUM_LIMITS.images; i++) {
+        const row = await save(png('rgb(' + i + ',90,44)'), i + 1);
+        check(row.ok && row.imageStored, 'seed native localStorage PNG ' + i);
+      }
+      const originals = store.list(runId);
+      const pinned = originals[0].id, oldest = originals[1].id;
+      check(store.togglePinned(pinned) && store.setNote(pinned, 'Pinned annotation'), 'pin and annotate oldest native photo');
+      check(store.setNote(oldest, 'Retain the linked observation') && store.connect(pinned, oldest), 'annotate and link next photo');
+
+      const assertOriginals = (label, evicted = []) => {
+        const cold = reload();
+        for (const original of originals) {
+          const expected = evicted.includes(original.id) ? '' : original.imageDataUrl;
+          equal(storage.getItem(ALBUM_IMAGE_PREFIX + original.id) ?? '', expected, label + ' exact bytes ' + original.id);
+          equal(cold.get(original.id)?.imageDataUrl, expected, label + ' reloaded ' + original.id);
+        }
+        check(cold.get(pinned).pinned && cold.get(pinned).note === 'Pinned annotation', label + ' pinned annotation survives');
+        check(cold.get(oldest).note === 'Retain the linked observation' && cold.snapshot().connections[0]?.to === oldest, label + ' linked annotation survives');
+        equal(storage.getItem(CHECKPOINT_KEY), progress, label + ' unchanged checkpoint');
+      };
+      const assertRetry = (result, image) => {
+        check(result.ok && result.imageStored, 'retry admitted the replacement');
+        equal(result.evictedImageIds.join(), oldest, 'retry evicts only oldest unpinned image');
+        assertOriginals('successful retry', [oldest]);
+        equal(reload().get(result.id)?.imageDataUrl, image, 'replacement bytes survive reload');
+        equal(reload().photosForRun(runId).length, ALBUM_LIMITS.images, 'retry returns to 24 images');
+      };
+      return await verify({ storage, store, reload, save, png, originals, assertOriginals, assertRetry });
+    } finally {
+      storage.clear();
+    }
+  }
+
+  function verifyRefusedAdmission() {
+    return withNativeAlbum('synthetic-refused-image', async ({ storage, store, reload, save, png, assertOriginals, assertRetry }) => {
+      const write = storage.setItem, remove = storage.removeItem;
+      const removals = [];
+      storage.removeItem = key => { removals.push(key); remove(key); };
+      storage.setItem = (key, value) => {
+        if (key.startsWith(ALBUM_IMAGE_PREFIX)) throw new DOMException('Synthetic refusal', 'QuotaExceededError');
+        write(key, value);
+      };
+
+      const refused = await save(png('magenta'), 100);
+      check(refused.ok && !refused.imageStored && refused.warning && !refused.evictedImageIds.length, 'refused write leaves a truthful metadata-only record');
+      assertOriginals('refused replacement');
+      equal(removals.length, 0, 'refused image made no removal attempts');
+
+      while (store.snapshot().evidence.length < ALBUM_LIMITS.entries) {
+        check(store.addNote('Synthetic capacity note'), 'fill native metadata index');
+      }
+      const primary = storage.getItem(ALBUM_KEY), backup = storage.getItem(ALBUM_BACKUP_KEY);
+      const assertUnchangedIndexes = label => {
+        equal(storage.getItem(ALBUM_KEY), primary, label + ' left primary unchanged');
+        equal(storage.getItem(ALBUM_BACKUP_KEY), backup, label + ' left backup unchanged');
+        check(reload().get(refused.id), label + ' retained the previous placeholder');
+      };
+      const candidate = png('gold');
+      const full = await save(candidate, 101);
+      check(!full.ok && !full.imageStored && !full.evictedImageIds.length, 'refused write did not displace a full index record');
+      assertUnchangedIndexes('metadata-capacity refusal');
+
+      const undecodable = 'data:image/png;base64,' + 'AAAA'.repeat(Math.ceil(ALBUM_LIMITS.singleImageChars / 4));
+      const pending = save(undecodable, 102);
+      assertUnchangedIndexes('pending decode at capacity');
+      const rejected = await pending;
+      check(!rejected.ok && !rejected.imageStored && !rejected.evictedImageIds.length, 'rejected decode did not displace a full index record');
+      assertUnchangedIndexes('rejected decode at capacity');
+      equal(removals.length, 0, 'metadata-capacity failures made no removal attempts');
+      assertOriginals('metadata-capacity refusal');
+
+      let writtenKey;
+      storage.setItem = (key, value) => {
+        if (key === ALBUM_KEY && writtenKey) throw new DOMException('Synthetic index refusal', 'QuotaExceededError');
+        write(key, value);
+        if (key.startsWith(ALBUM_IMAGE_PREFIX)) writtenKey = key;
+      };
+      const interrupted = await save(candidate, 101);
+      check(writtenKey && !interrupted.ok && !interrupted.imageStored && !interrupted.evictedImageIds.length, 'primary commit failed after writing candidate');
+      equal(removals.join(), writtenKey, 'index failure rolls back only the proposed image');
+      equal(storage.getItem(writtenKey), null, 'rolled-back image key absent');
+      equal(storage.getItem(ALBUM_KEY), primary, 'index failure preserved primary');
+      equal(storage.getItem(ALBUM_BACKUP_KEY), primary, 'index failure left a recoverable backup');
+      assertOriginals('interrupted commit');
+
+      storage.setItem = write;
+      assertRetry(await save(candidate, 101), candidate);
+      equal(reload().get(refused.id), null, 'admission reclaimed the one disposable metadata record');
+    });
+  }
+
+  function verifyNativeQuota() {
+    return withNativeAlbum('synthetic-native-quota', async ({ storage, reload, save, assertOriginals, assertRetry }) => {
+      const candidate = noisePNG(160, 112), headroom = 12_288;
+      check(candidate.length > headroom && candidate.length <= ALBUM_LIMITS.singleImageChars, 'quota candidate is valid and larger than remaining storage');
+      // Use Chromium's real limit, leaving enough space to record metadata.
+      const chunk = 'x'.repeat(1024 * 1024);
+      let chunks = 0;
+      for (; chunks < 128; chunks++) {
+        try { storage.setItem('quota-padding-' + chunks, chunk); }
+        catch (error) {
+          equal(error.name, 'QuotaExceededError', 'native quota error');
+          break;
+        }
+      }
+      check(chunks > 0 && chunks < 128, 'found native limit with ' + chunks + ' full padding chunks');
+      const last = 'quota-padding-' + (chunks - 1);
+      storage.removeItem(last);
+      let fits = 0, fails = 2 * chunk.length;
+      while (fails - fits > 1) {
+        const size = Math.floor((fits + fails) / 2);
+        try { storage.setItem(last, 'x'.repeat(size)); fits = size; }
+        catch (error) {
+          equal(error.name, 'QuotaExceededError', 'native quota error');
+          fails = size;
+        }
+      }
+      check(fits > headroom, 'measured native quota at ' + fits + ' final padding characters');
+      storage.setItem(last, 'x'.repeat(fits - headroom));
+      let nativeError;
+      try { storage.setItem('quota-probe', candidate); }
+      catch (error) { nativeError = error.name; }
+      equal(nativeError, 'QuotaExceededError', 'native storage refused the candidate bytes');
+      const refused = await save(candidate, 100);
+      check(refused.ok && !refused.imageStored && refused.warning && !refused.evictedImageIds.length,
+        'genuine quota left a truthful metadata-only record: ' + JSON.stringify(refused));
+      check(reload().get(refused.id)?.imageRemoved, 'quota failure persisted metadata');
+      assertOriginals('native quota exhaustion');
+      for (let i = 0; i < chunks; i++) storage.removeItem('quota-padding-' + i);
+      const retry = await save(candidate, 100);
+      equal(retry.id, refused.id, 'quota retry reuses the same metadata record');
+      assertRetry(retry, candidate);
+      return candidate.length;
+    });
+  }
+
+  function verifyInterruptedCleanup() {
+    const runId = 'synthetic-cleanup-refusal';
+    return withNativeAlbum(runId, async ({ storage, store, reload, save, png, originals, assertOriginals }) => {
+      const remove = storage.removeItem;
+      const first = png('gold'), second = png('magenta'), third = png('cyan');
+      storage.removeItem = () => { throw new DOMException('Synthetic cleanup refusal', 'SecurityError'); };
+      const retained = await save(first, 100);
+      check(retained.imageStored && retained.warning && !retained.evictedImageIds.length, 'admitted image with blocked cleanup reports no eviction');
+      assertOriginals('blocked cleanup');
+      equal(reload().get(retained.id)?.imageDataUrl, first, 'first admitted image survives blocked cleanup');
+      equal(reload().photosForRun(runId).length, ALBUM_LIMITS.images + 1, 'cleanup failure kept all images');
+      const ui = new InvestigationAlbumUI(store);
+      ui.open(runId);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const warning = document.documentElement.lang === 'en' ? 'The new photo was saved, but some older images could not be cleared.'
+        : 'Foto baru tersimpan, tetapi sebagian gambar lama belum dapat dikosongkan.';
+      equal(document.querySelector('[data-album-records] [role="status"]')?.textContent, warning, 'localized cleanup warning on the reopened album');
+      document.querySelector('[data-album-view="' + originals[0].id + '"]').click();
+      equal(document.querySelector('.lt21-album-detail img')?.getAttribute('src'), originals[0].imageDataUrl, 'album opens the retained pinned photo');
+      equal(document.querySelector('[data-album-edit-note]')?.value, 'Pinned annotation', 'retained annotation displayed');
+      document.querySelector('[data-album-close]').click();
+
+      storage.removeItem = key => {
+        if (key === ALBUM_IMAGE_PREFIX + originals[2].id) throw new DOMException('Synthetic second removal refusal', 'SecurityError');
+        remove(key);
+      };
+      const partial = await save(second, 101);
+      check(partial.imageStored && partial.warning === retained.warning, 'partially completed cleanup reports the same recovery warning');
+      equal(partial.evictedImageIds.join(), originals[1].id, 'partial cleanup reports only completed removal');
+      assertOriginals('partial cleanup', [originals[1].id]);
+      check(!reload().get(originals[2].id)?.imageRemoved, 'retained image is no longer marked removed');
+
+      storage.removeItem = remove;
+      const trimmed = await save(third, 102);
+      equal(trimmed.evictedImageIds.join(), [originals[2].id, originals[3].id].join(), 'next successful admission trims remaining overflow');
+      equal(reload().photosForRun(runId).length, ALBUM_LIMITS.images, 'recovered cleanup restores the limit');
+      equal(reload().get(partial.id)?.imageDataUrl, second, 'second admitted image survives cleanup recovery');
+      equal(reload().get(trimmed.id)?.imageDataUrl, third, 'third admitted image survives reload');
+    });
+  }
+
+  async function verifyImageBudget() {
+    const runId = 'synthetic-image-budget';
+    const storage = createScopedStorage(() => localStorage, crypto.randomUUID() + ':');
+    const store = new InvestigationAlbumStore(storage);
+    const save = (seed, capturedAt) => store.savePhoto({ imageDataUrl: noisePNG(160, 112, seed), timestamp: '03:10', floor: 3, hasAnomaly: false },
+      { runId, room: 'office', capturedAt });
+    try {
+      const originals = [];
+      for (let i = 0; i < 10; i++) {
+        const result = await save(12345 + i, i + 1);
+        check(result.imageStored && !result.evictedImageIds.length, 'seed image under the total byte budget');
+        originals.push(result.id);
+      }
+      check(store.togglePinned(originals[0]), 'pin oldest image under byte budget');
+      const replacement = await save(12355, 11);
+      check(replacement.imageStored, 'image admitted at the byte budget');
+      equal(replacement.evictedImageIds.join(), originals[1], 'byte budget replaces only the oldest unpinned image');
+      const photos = new InvestigationAlbumStore(storage).photosForRun(runId);
+      equal(photos.length, 10, 'byte budget applies before the image-count limit');
+      check(photos.reduce((sum, photo) => sum + photo.imageDataUrl.length, 0) <= ALBUM_LIMITS.totalImageChars, 'reloaded image bytes fit the album budget');
+    } finally {
+      storage.clear();
+    }
+  }
+
+  window.runTest = async () => {
+    await new Promise(resolve => startLocalizedGame(resolve));
+    await verifyRefusedAdmission();
+    const quotaPNG = await verifyNativeQuota();
+    await verifyInterruptedCleanup();
+    await verifyImageBudget();
+    const bytes = new Map(), removals = [];
+    const storage = {
+      getItem: key => bytes.get(key) ?? null,
+      setItem: (key, value) => bytes.set(key, value),
+      removeItem(key) {
+        if (key.startsWith(ALBUM_IMAGE_PREFIX)) removals.push(key.slice(ALBUM_IMAGE_PREFIX.length));
+        bytes.delete(key);
+      },
+    };
+    const progress = JSON.stringify(checkpoint(100, 3));
+    bytes.set(CHECKPOINT_KEY, progress);
+    const reload = () => new InvestigationAlbumStore(storage);
+    const store = reload(), runId = 'synthetic-photo-run';
+    const save = (imageDataUrl, capturedAt) => store.savePhoto({ imageDataUrl, timestamp: '03:10', floor: 3, hasAnomaly: false },
+      { runId, room: 'office', capturedAt });
+    const imageCount = () => reload().photosForRun(runId).length;
+    const originals = [];
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 2;
+    const ctx = canvas.getContext('2d');
+    for (let i = 0; i < ALBUM_LIMITS.images; i++) {
+      ctx.fillStyle = 'rgb(' + i + ',40,80)';
+      ctx.fillRect(0, 0, 2, 2);
+      const png = canvas.toDataURL('image/png'), result = await save(png, i + 1);
+      check(result.ok && result.imageStored, 'seed PNG ' + i);
+      originals.push({ id: result.id, png });
+    }
+    const pinned = originals[0].id, oldestUnpinned = originals[1].id;
+    check(store.togglePinned(pinned), 'pin oldest image');
+    check(store.setNote(oldestUnpinned, 'Keep this observation'), 'annotate next image');
+    const note = store.addNote('Compare the clocks', runId, 'Clock clue');
+    check(note && store.connect(note, oldestUnpinned), 'seed linked player note');
+
+    function allOriginals(label) {
+      equal(imageCount(), ALBUM_LIMITS.images, label + ' reloaded image count');
+      for (const { id, png } of originals) check(bytes.get(ALBUM_IMAGE_PREFIX + id) === png, label + ' changed ' + id);
+      equal(removals.length, 0, label + ' image removals');
+    }
+    async function metadataOnly(source, time, label) {
+      const result = await save(source, time);
+      check(result.ok && !result.imageStored && result.warning, label + ' metadata-only result');
+      equal(result.evictedImageIds.length, 0, label + ' reported evictions');
+      const entry = reload().get(result.id);
+      check(entry?.imageRemoved && !entry.imageAvailable && entry.capturedAt === time, label + ' durable metadata');
+      allOriginals(label);
+    }
+    allOriginals('initial');
+    await metadataOnly('', 100, 'empty capture');
+    const invalid = 'data:image/png;base64,' + 'AAAA'.repeat(Math.ceil(ALBUM_LIMITS.singleImageChars / 4));
+    await metadataOnly(invalid, 101, 'undecodable oversized PNG');
+
+    const source = noisePNG();
+    check(source.length > ALBUM_LIMITS.singleImageChars && source.length < 4_000_000, 'PNG requires browser compression');
+    const pending = save(source, 102);
+    // savePhoto stages synchronously, before the browser finishes decoding the image.
+    const staged = reload().list(runId).find(entry => entry.capturedAt === 102);
+    check(staged && !staged.imageAvailable, 'metadata already durable while decode is pending');
+    allOriginals('pending compression');
+    const result = await pending;
+    check(result.ok && result.imageStored && result.id === staged.id, 'compressed image uses the staged evidence ID');
+    equal(result.evictedImageIds.join(), oldestUnpinned, 'reported compressed-image eviction');
+    equal(removals.join(), oldestUnpinned, 'actual compressed-image eviction');
+    equal(imageCount(), ALBUM_LIMITS.images, 'successful compression reloaded image count');
+    for (const { id, png } of originals) {
+      if (id !== oldestUnpinned) check(bytes.get(ALBUM_IMAGE_PREFIX + id) === png, 'retained original ' + id);
+    }
+    const jpeg = reload().get(result.id).imageDataUrl;
+    check(jpeg.startsWith('data:image/jpeg;base64,') && jpeg.length <= ALBUM_LIMITS.singleImageChars, 'bounded JPEG stored');
+    const image = new Image();
+    image.src = jpeg;
+    await image.decode();
+    equal(image.naturalWidth, 256, 'decoded JPEG width');
+    equal(image.naturalHeight, 192, 'decoded JPEG height');
+
+    const primary = bytes.get(ALBUM_KEY), backup = bytes.get(ALBUM_BACKUP_KEY);
+    const duplicate = await save(source, 103);
+    check(duplicate.ok && duplicate.imageStored && duplicate.id === result.id && !duplicate.evictedImageIds.length, 'duplicate uses existing image');
+    check(bytes.get(ALBUM_KEY) === primary && bytes.get(ALBUM_BACKUP_KEY) === backup, 'duplicate kept both index copies');
+    equal(removals.length, 1, 'duplicate removal count');
+    for (const corruptPrimary of [false, true]) {
+      if (corruptPrimary) bytes.set(ALBUM_KEY, '{broken synthetic index');
+      const recovered = reload();
+      check(JSON.stringify(recovered.snapshot()) === (corruptPrimary ? backup : primary), 'loaded expected index copy');
+      check(recovered.get(pinned)?.pinned && recovered.get(pinned).imageAvailable, 'oldest pinned PNG survives');
+      const victim = recovered.get(oldestUnpinned);
+      check(victim && !victim.imageAvailable && victim.note === 'Keep this observation', 'eviction kept annotated photo metadata');
+      check(recovered.get(note)?.note === 'Compare the clocks' && recovered.snapshot().connections[0]?.to === oldestUnpinned, 'board note and link survive');
+      check(recovered.get(result.id)?.imageDataUrl === jpeg, 'compressed image reloads');
+      check(bytes.get(CHECKPOINT_KEY) === progress, 'checkpoint bytes survive');
+    }
+
+    // A backup index from the last image write can still mark its readable image as removed.
+    bytes.set(ALBUM_KEY, primary);
+    for (const e of store.list().filter(e => e.kind === 'photo' && !e.imageAvailable)) check(store.togglePinned(e.id), 'keep missing photo record');
+    check(store.setNote(originals[2].id, 'Second observation'), 'retain next eviction’s metadata');
+    const remaining = ALBUM_LIMITS.entries - store.snapshot().evidence.length - 1;
+    for (let i = 0; i < remaining; i++) check(store.addNote('Synthetic note ' + i, runId), 'fill metadata capacity');
+    ctx.fillStyle = 'magenta'; ctx.fillRect(0, 0, 2, 2);
+    const direct = await save(canvas.toDataURL('image/png'), 104);
+    check(direct.imageStored && direct.evictedImageIds.join() === originals[2].id, 'direct PNG replaces oldest unpinned image');
+    bytes.set(ALBUM_KEY, '{broken synthetic index');
+    const fallback = reload(), lastBackup = bytes.get(ALBUM_BACKUP_KEY);
+    const recoveredPhoto = fallback.get(direct.id);
+    check(recoveredPhoto?.imageRemoved && recoveredPhoto.imageAvailable, 'backup predates final image flag');
+    const full = await fallback.savePhoto({ imageDataUrl: '', timestamp: '03:11', floor: 3, hasAnomaly: false }, { runId: 'other-run', room: 'office' });
+    equal(imageCount(), ALBUM_LIMITS.images, 'full backup retained every readable image');
+    check(!full.ok && !full.evictedImageIds.length && bytes.get(ALBUM_BACKUP_KEY) === lastBackup, 'full protected album keeps recovery index');
+    const placeholder = fallback.list(runId).find(e => e.capturedAt === 100);
+    check(placeholder?.pinned && fallback.togglePinned(placeholder.id), 'release one empty record');
+    const admitted = await fallback.savePhoto({ imageDataUrl: '', timestamp: '03:12', floor: 3, hasAnomaly: false }, { runId: 'other-run', room: 'office' });
+    check(admitted.ok && !admitted.imageStored && !admitted.evictedImageIds.length, 'reclaiming empty metadata admits the new record');
+    equal(reload().get(placeholder.id), null, 'disposable placeholder removed');
+    equal(imageCount(), ALBUM_LIMITS.images, 'metadata pruning kept all image bytes');
+    return '24/24 original PNGs retained after refused writes, interrupted index commit and native quota (' + quotaPNG +
+      ' candidate characters, 12,288 headroom). Cleanup retry restored the 24-image cap. ' +
+      'Empty, rejected and pending compression kept all originals. Compressed PNG ' + source.length +
+      ' → JPEG ' + jpeg.length + ' data-URL characters. One unpinned image replaced per admitted image.';
+  };
+</script>

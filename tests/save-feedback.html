@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Save feedback regression</title>
+<div id="ui-root"></div>
+<script type="module">
+  import { startLocalizedGame } from '../src/full-language';
+  import { SaveFeedback } from '../src/save-feedback';
+  import { SessionUI } from '../src/session-ui';
+
+  window.runTest = async () => {
+    await new Promise(resolve => startLocalizedGame(resolve));
+    const lang = new URLSearchParams(location.search).get('lang');
+    const en = lang === 'en';
+    function equal(label, actual, expected) {
+      if (actual !== expected) throw new Error(`[${lang}] ${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    }
+    equal('document language', document.documentElement.lang, lang);
+    const ui = new SessionUI({});
+    const feedback = new SaveFeedback();
+    ui.update(true);
+    const pause = document.querySelector('#lt-session-pause');
+    const frame = async () => {
+      feedback.update(true);
+      await new Promise(requestAnimationFrame); // Allow the English DOM observer to run.
+    };
+    async function checkState(state, message) {
+      ui.showPause('', feedback.isCurrentSaved());
+      await frame();
+      const detail = document.querySelector('.lt-session-card [data-save-last-detail]');
+      equal('panel state', detail.dataset.saveState, state);
+      equal('panel detail', detail.textContent, message);
+      equal('current progress saved', feedback.isCurrentSaved(), state === 'saved');
+      equal('pause status', document.querySelector('#lt-session-save-status').textContent, state === 'saved'
+        ? (en ? '✓ Checkpoint saved on this device.' : '✓ Checkpoint tersimpan di perangkat ini.')
+        : (en ? 'Saving is unavailable. You can still continue this shift.' : 'Penyimpanan tidak tersedia. Kamu masih bisa melanjutkan shift ini.'));
+    }
+
+    feedback.restore(null);
+    await checkState('empty', en ? 'No save yet for this run.' : 'Belum ada simpanan untuk perjalanan ini.');
+    const badge = pause.querySelector('[data-save-feedback]');
+    equal('empty badge hidden', badge.hidden, true);
+
+    feedback.rejected();
+    await checkState('failed', en ? 'Progress could not be saved. You can keep playing on this page.' :
+      'Progres belum dapat disimpan. Halaman ini masih memuat perjalananmu.');
+
+    const savedAt = new Date(2026, 0, 2, 9, 8, 7);
+    const checkpoint = { savedAt: savedAt.getTime(), game: { playerPos: { x: 1, z: 5 }, floor: 5 }, extras: {}, telemetry: {} };
+    const time = savedAt.toLocaleTimeString(en ? 'en-GB' : 'id-ID', { timeStyle: 'medium', hour12: false });
+    const summary = en ? 'Classic shift · Main Office · floor 5\nSaved progress · Shift is still running.' :
+      'Shift Klasik · Kantor Utama · Lantai 5\nPerkembangan tersimpan · Shift masih berjalan.';
+    const lastGood = ' · ' + time + '\n' + summary;
+    feedback.saved(checkpoint);
+    await checkState('saved', (en ? 'Last save' : 'Simpanan terakhir') + lastGood);
+    equal('saved badge', badge.getAttribute('aria-label'), en ? 'Progress saved' : 'Progres tersimpan');
+
+    feedback.rejected();
+    await checkState('failed', (en ? 'Save failed. Last successful save' :
+      'Percobaan terakhir gagal. Simpanan terakhir yang berhasil') + lastGood);
+    ui.closePause(); // The pause control and its status badge are visible during play.
+    equal('failure badge visible', badge.checkVisibility(), true);
+    equal('failure badge role', badge.getAttribute('role'), 'status');
+    equal('failure badge symbol', badge.textContent, '!');
+    equal('failure badge name', badge.getAttribute('aria-label'), en ? 'Save failed' : 'Penyimpanan gagal');
+    equal('failure tooltip', pause.title, en ? 'Pause · Save failed' : 'Jeda · Penyimpanan gagal');
+
+    const writes = [];
+    const observer = new MutationObserver(records => writes.push(...records));
+    observer.observe(pause, { subtree: true, attributes: true, attributeFilter: ['aria-label', 'title'] });
+    for (let i = 0; i < 5; i++) await frame();
+    observer.disconnect();
+    equal('label and tooltip writes across five unchanged frames', writes.length, 0);
+
+    feedback.saved(checkpoint);
+    await checkState('saved', (en ? 'Last save' : 'Simpanan terakhir') + lastGood);
+    equal('badge after retry', badge.getAttribute('aria-label'), en ? 'Progress saved' : 'Progres tersimpan');
+  };
+</script>
+</html>

@@ -1,0 +1,30 @@
+# Rilis v59 · Cap di Gardu Kosong
+
+Ketujuh fitur tersedia di web sejak 19 November 2026. Mulai lewat **Pilih bab → Mulai Cap di Gardu Kosong** atau buka **Tandai Halaman Ronda** pada laporan 12.15 dari simpanan v58. [Main di web](https://lembur-terakhir.ariepologeek.workers.dev/)
+
+Laporan 12.15 mencatat kunci cadangan B-42 kembali pukul 23.10 dan kunci utama B-17 kembali pukul 23.26. Ada enam belas menit di antara kedua carik itu. Di v59, pemain keluar dari Loket Kunci Malam untuk menyelidiki satu pertanyaan yang bisa dijawab lewat bukti fisik. Di gardu mana jam ronda dicap selama selang tersebut?
+
+## Tiga perbaikan untuk pemain
+
+| Urutan | Perubahan | Kriteria selesai |
+| --- | --- | --- |
+| 1 | **Beri ruang untuk penampakan.** Pada tangkapan layar sentuh v58, pesan Carik I masih menutupi sebagian Juru Kunci setelah pemain mengetuk kaca. Sesudah dokumen dibaca dan ditutup, akhiri pesan duplikatnya. Petunjuk mengetuk kaca tetap tersedia. Carik lengkap bisa dibaca ulang dari Tas. | Di layar 320 piksel dengan teks besar dan panel Ringkas, baca carik lalu langsung ketuk kaca. Pemain bisa melihat gelang terangkat dan tangan menunjuk baki dengan suara mati. Membuka carik dari Tas tetap menampilkan seluruh teks. |
+| 2 | **Urungkan satu perpindahan keping.** Di papan replika v58, tambahkan tindakan **Urungkan keping** untuk salah ketuk. Pertahankan **Mundur satu kejadian** bagi pemain yang ingin meninjau kejadian sebelumnya. | Pindahkan dua keping, simpan, muat ulang, lalu urungkan gerakan terakhir. Keping pertama masih di tempatnya dan nomor kejadian tetap sama. Kedua tindakan dapat dipakai lewat sentuhan dan keyboard. |
+| 3 | **Susuri malam Darman dari Tas.** Tambahkan tampilan **Urutan kejadian** untuk perkara P-08. Entri 23.10 dan 23.26 muncul setelah sumber ditemukan, masing-masing bisa diketuk untuk melihat carik aslinya. Jam pengesahan 12.15 tetap tertera pada laporan. | Dari slot yang baru menemukan Carik I, buka garis waktu dan periksa sumbernya. Setelah Carik II ditemukan, keduanya muncul berurutan. Kembali dari sumber mengembalikan posisi baca. Bukti rujukan dari Pilih Bab membawa label **Rujukan awal**. |
+
+## Empat fitur bab baru
+
+| Urutan | Fitur | Kriteria selesai |
+| --- | --- | --- |
+| 4 | **Halaman ronda yang bisa dikelilingi.** Pintu belakang Ruang Gantungan membuka jalan ke pos jaga dan dua gardu di sisi halaman. Gardu Pompa dikenali dari pipa air besar, Gardu Muat dari kanopi seng dan troli. Pemain bisa memilih gardu pertama dan membuka gerendel pulang ke loket dari dalam halaman. | Lanjutkan slot v58 dengan laporan 12.15, berjalan ke kedua gardu, lalu kembali melalui pintasan. Pilih Bab menempatkan pemain di pintu halaman dengan rujukan 12.15. Kedua tengaran dapat dikenali saat penanda rute dimatikan. |
+| 5 | **Bawa jam ronda dan cetak rute sendiri.** Pemain memasang cakram latihan di jam portabel. Tiap gardu punya stempel tetap dengan bentuk berbeda. Masukkan jam ke dudukannya dan tarik tuas. Satu cap muncul di cakram untuk setiap tarikan, sesuai gardu yang benar-benar dikunjungi. | Kunjungi kedua gardu dengan urutan berbeda, lalu datangi satu gardu dua kali. Cakram mengikuti setiap pilihan. Hasil bisa diperiksa dalam ukuran baca, dibawa melewati jeda dan dibandingkan dengan cakram arsip. |
+| 6 | **Penunggu Berseragam Hujan.** Setiap kali pemain selesai mengecap, sosok berjas hujan muncul di gardu seberang sambil membawa lentera. Kembalikan jam latihan ke gantungan pos. Sosok itu datang untuk absen, menggantung jasnya, lalu jas itu mengempis. Di saku jas tertinggal amplop cakram shift malam. | Kemunculan pertama terlihat dari tuas melalui halaman. Pemain bisa mengenalinya melalui siluet dan cahaya lentera yang stabil. Jas dan amplop menunggu sampai diperiksa. Penampakan bisa diulang tanpa menggandakan cakram. |
+| 7 | **Laporan 12.30 tentang cap pukul 23.18.** Pada cakram arsip shift Darman, pemain membaca waktu cap dan membandingkan bentuknya dengan cetakan yang dikumpulkan di kedua gardu. Setelah sumbernya disandingkan dengan kedua jam pengembalian, pemain dapat menyimpulkan bahwa jam ronda dicap di **Gardu Pompa pukul 23.18**. Identitas pembawa jam dan pemegang B-17 saat itu masih terbuka. | Pengesahan memerlukan cakram arsip yang sesuai dengan shift, cetakan pembanding dan dua jam pengembalian. Pilihan gardu atau waktu yang keliru bisa diperbaiki. Laporan 12.15, 12.30 dan sumbernya dapat dibuka kembali setelah muat ulang. Jalur Pilih Bab menyediakan salinan kedua carik bersama rujukan 12.15. |
+
+## Pengujian rilis
+
+- Pada desktop, satu simpanan v58 dipakai untuk berjalan dari loket ke halaman, mencetak urutan Muat → Pompa → Muat → Muat, mengambil amplop, mengesahkan laporan 12.30, dan kembali lewat pintasan. Jam masih terpasang di dudukan setelah permainan dimuat ulang. [Hasil perjalanan](artifacts/v59/final-local-journey.json)
+- Dari Pilih Bab di web publik, pemain mencapai laporan 12.30 dengan emulasi sentuh 320 × 697 dan suara mati. Urutan Pompa → Muat → Pompa → Pompa tersimpan di cakram. Setelah membaca sumber dari Tas dan kembali, urutan kejadian tetap terbuka di posisi baca semula. [Hasil perjalanan publik](artifacts/v59/public-journey.json) · [Tampilan cakram](artifacts/v59/public-cakram.jpg)
+- Di loket, pemain dapat membaca Carik I, melihat penampakan, dan membatalkan perpindahan satu keping sesudah memuat ulang. Permainan juga menerima pemain yang mengulang satu kejadian penuh. [Uji loket](artifacts/v59/loket-journey.json)
+- Uji aturan mencakup cakram penuh, pengulangan penampakan dan syarat pengesahan laporan. Uji pembaruan offline memulihkan slot v58 pada v59 setelah berkas hotel diunduh. [Uji aturan](artifacts/v59/rules.json) · [Uji offline](artifacts/v59/offline.json)
+- WebKit membuka bab dari alamat publik, membaca rujukan, dan menandai pintu halaman. Isi halaman utama dan 22 berkas publik cocok dengan build rilis. [Uji WebKit](artifacts/v59/public-start.json) · [Pemeriksaan berkas](artifacts/v59/public-assets.json) · [Publikasi](artifacts/v59/deployment.json)

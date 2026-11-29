@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<title>Hotel recording deck keyboard focus</title>
+<button id="recording-opener" type="button">Open the recording deck</button>
+<button id="generic-turn" type="button">Putar</button>
+<script type="module">
+  import { startLocalizedGame } from '../src/full-language';
+  import { createHotelCase, hotelAction } from '../src/hotel-case';
+  import { HotelUI } from '../src/hotel-ui';
+  import { clips, isRecordingStep, recordingStations, validRecording } from '../src/recording-case';
+
+  await new Promise(resolve => startLocalizedGame(resolve));
+  const player = recordingStations.deck;
+  let state, actions;
+  function apply(action) {
+    const effect = hotelAction(state, action, false, player);
+    if (!effect.ok) throw Error(effect.message);
+    actions.push(action.action);
+    if (action.action === 'deck') ui.open('recordingClips');
+    ui.setMessage(action.action === 'deck' || action.action === 'label' || isRecordingStep(action.action) ? '' : effect.message);
+  }
+  const ui = new HotelUI({ onAction: apply, onExit() {} });
+  const opener = document.getElementById('recording-opener');
+  opener.onclick = () => apply({ kind: 'recording', action: 'deck' });
+  window.fixture = {
+    clips,
+    setup(a, b) {
+      ui.close();
+      state = createHotelCase('SYNTHETIC-RECORDING');
+      Object.assign(state.recording, { started: true, listed: true, a, b });
+      if (!validRecording(state.recording)) throw Error('Recording fixture is invalid');
+      actions = [];
+      ui.update({ state, active: true, clearView: true, player, location: 'Pos Rekaman' });
+      opener.focus();
+    },
+    state: () => ({ ...state.recording, actions: [...actions] }),
+    hideTab(hidden) {
+      if (hidden) Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      else delete document.hidden;
+    },
+  };
+</script>
+</html>

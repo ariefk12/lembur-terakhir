@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<title>Investigation album annotation draft</title>
+<button id="album-fixture-opener" type="button">Open album fixture</button>
+<div id="ui-root"></div>
+<script type="module">
+  import { createScopedStorage } from '../src/game-storage';
+  const storage = createScopedStorage(() => sessionStorage, 'album-detail-fixture:' + location.search + ':');
+  Object.defineProperty(window, 'localStorage', { value: storage });
+
+  window.setup = async known => {
+    const { startLocalizedGame } = await import('../src/full-language');
+    const { InvestigationAlbumUI } = await import('../src/investigation-album-ui');
+    const { InvestigationAlbumStore, albumClueId, ALBUM_KEY, ALBUM_BACKUP_KEY, ALBUM_IMAGE_PREFIX } = await import('../src/investigation-album');
+    const { GameUI } = await import('../src/ui');
+    const { SaveSlotStore, slotStorageKey } = await import('../src/save-slots');
+    const { CHECKPOINT_KEY } = await import('../src/checkpoint');
+    const { checkpoint, profile } = await import('./checkpoint-fixture.js');
+    await new Promise(resolve => startLocalizedGame(resolve));
+    const store = new InvestigationAlbumStore(storage), game = new GameUI({});
+    const run = 'synthetic-detail', otherRun = 'synthetic-other-detail';
+    const clueKey = 'synthetic-protected-clue';
+    const clue = albumClueId(run, clueKey);
+    const profileKey = 'lembur_terakhir_player_profile_v3';
+    let { note, other, foreign, photo, neighbor } = known ?? {};
+    if (!known) {
+      storage.setItem(profileKey, JSON.stringify(profile));
+      const slots = new SaveSlotStore(storage);
+      if (!slots.write(checkpoint(100)) || !slots.write(checkpoint(200))) throw Error('Cannot seed unrelated game progress');
+      note = store.addNote('Original note', run, 'West stair');
+      other = store.addNote('Other record', run, 'Other stair');
+      foreign = store.addNote('Other run record', otherRun, 'East stair');
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 2;
+      const capture = timestamp => store.savePhoto({
+        imageDataUrl: canvas.toDataURL('image/png'), timestamp, floor: 2, hasAnomaly: false,
+      }, { runId: run, room: 'office' });
+      const selected = await capture('02:00');
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'purple';
+      ctx.fillRect(0, 0, 2, 2);
+      const separate = await capture('02:01');
+      photo = selected.id;
+      neighbor = separate.id;
+      if (!note || !other || !foreign || !selected.imageStored || !separate.imageStored ||
+        !store.setNote(photo, 'Original photo annotation') || !store.togglePinned(photo) ||
+        !store.upsertClue({ id: clueKey, runId: run, title: 'Protected clue', body: 'Synthetic mission evidence' }) ||
+        !store.connect(note, photo, 'Fictional link') || !store.connect(note, clue, 'Second note link') ||
+        !store.connect(photo, other, 'Retained photo link') || !store.connect(clue, other, 'Retained clue link')) {
+        throw Error('Could not seed the album fixture');
+      }
+    }
+
+    const ui = new InvestigationAlbumUI(store, { onToast: message => game.showToast(message) });
+    const write = storage.setItem, remove = storage.removeItem;
+    let blocked = '', indexWrites = 0, removalRefused = false;
+    const operations = [];
+    storage.setItem = (key, value) => {
+      if (key === ALBUM_BACKUP_KEY) {
+        operations.push(['backup']);
+        if (blocked === 'backup') throw new DOMException('Synthetic backup refusal', 'QuotaExceededError');
+      }
+      if (key === ALBUM_KEY) {
+        operations.push(['primary']);
+        indexWrites++;
+        if (blocked === 'index' || blocked === 'image-and-rollback' && removalRefused) {
+          throw new DOMException('Synthetic primary refusal', 'QuotaExceededError');
+        }
+      }
+      write(key, value);
+    };
+    storage.removeItem = key => {
+      if (key.startsWith(ALBUM_IMAGE_PREFIX)) {
+        operations.push(['remove', key.slice(ALBUM_IMAGE_PREFIX.length)]);
+        if (key === ALBUM_IMAGE_PREFIX + photo && blocked.startsWith('image')) {
+          removalRefused = true;
+          throw new DOMException('Synthetic image removal refusal', 'SecurityError');
+        }
+      }
+      remove(key);
+    };
+    window.fixture = {
+      note, other, foreign, photo, neighbor, clue, run, otherRun,
+      open: (runId, id) => ui.open(runId, id),
+      refresh: () => ui.refresh(),
+      record: id => new InvestigationAlbumStore(storage).get(id),
+      addTemporaryNote: () => store.addNote('Disposable keyboard fixture', run, 'Temporary evidence'),
+      tryDeleteEvidence: id => store.deleteEvidence(id),
+      connections: () => new InvestigationAlbumStore(storage).snapshot().connections,
+      bytes: id => storage.getItem(ALBUM_IMAGE_PREFIX + id),
+      indexes: () => [storage.getItem(ALBUM_KEY), storage.getItem(ALBUM_BACKUP_KEY)],
+      progress: () => [profileKey, CHECKPOINT_KEY, slotStorageKey(1), slotStorageKey(1, true)].map(key => storage.getItem(key)),
+      operations: () => operations,
+      writes: () => indexWrites,
+      block: mode => { blocked = mode; removalRefused = false; operations.length = 0; },
+      clearNotices: () => game.clearNotices(),
+    };
+    document.getElementById('album-fixture-opener').focus();
+    ui.open(run, known ? photo : note);
+  };
+</script>
+</html>

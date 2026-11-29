@@ -1,0 +1,17 @@
+# Roadmap v27 · Tamu Kamar 307
+
+Ketujuh fitur telah diimplementasikan dan dipublikasikan pada v27.0.0. Rincian ada di [RELEASE-v27.md](RELEASE-v27.md) dan pemeriksaan di [VALIDASI-v27.md](VALIDASI-v27.md).
+
+Dari peron terminal, pemain bisa melihat jendela penginapan yang lampunya masih menyala. Di buku tamu, entri terakhir mencantumkan kamar 307. Di lantai tiga hanya ada pintu 301, 302, dan 303. Pemain mencari tahu kamar mana yang dahulu bernomor 307 dan mengapa tamunya masih menunggu dijemput.
+
+| Urutan | Perubahan | Pengalaman pemain | Cara menguji |
+|---|---|---|---|
+| 1 | Intip tujuan di mode Ringkas | Tahan tombol **Panel** untuk membaca satu baris tujuan. Lepas untuk kembali melihat permainan. Ketuk singkat tetap mengganti tampilan seperti di v26.1. | Di HP, tahan lalu lepas sambil berjalan. Tujuan menghilang dan pilihan Ringkas tetap tersimpan. Sediakan tindakan setara di keyboard. |
+| 2 | Peta perjalanan di Tas | Lihat hubungan antararea besar, posisi saat ini, jalur pulang, serta penghubung berikutnya. Peta membedakan pintu yang bisa dilewati dan bab yang dibuka dari beranda. | Dari Bagasi, pemain bisa menunjuk jalan kembali menuju peron. Dari peron, pintu penginapan bisa ditemukan memakai tanda yang sama pada peta dan bangunan. |
+| 3 | Penginapan transit yang bisa dijelajahi | Seberangi gang dari peron, masuk lobi, naik tangga tamu ke koridor kamar, lalu buka tangga servis dari dalam sebagai jalan pintas ke peron. | Pemain bisa berjalan satu putaran penuh. Memuat simpanan di lantai tiga mempertahankan posisi dan keadaan pintu tangga servis. |
+| 4 | Penampakan di lubang intip | Dari kamar jaga yang aman, lihat sesosok tamu berdiri tepat di luar. Saat mundur, bayangan sepatunya masih tampak di bawah pintu. | Penampakan pertama menunggu pemain mengintip. Pemain yang mematikan suara atau melewatkan kesempatan pertama bisa mengamatinya lagi sebelum keluar. |
+| 5 | Tiga ketukan sebelum pintu terbuka | Sosok mengetuk dari dalam kamar. Pada ketukan ketiga ia keluar melalui pintu itu. Dari kamar jaga pemain bisa mengamati gagangnya bergerak tiga kali, lalu memakai pola itu untuk memilih waktu menyeberang di koridor. | Saat suara mati, gerak gagang tetap mengungkap pintu dan hitungan yang benar. Pemain sempat mencapai ceruk aman. Jika tertangkap, ia kembali ke kamar jaga dengan bukti yang sudah ditemukan. |
+| 6 | Puzzle nomor kamar lama | Sebuah kartu pos menggambarkan jam peron tepat di bawah menara air. Cocokkan posisi kedua benda itu dengan pemandangan dari tiga jendela untuk mengenali bekas kamar 307. | Hanya satu jendela yang cocok untuk kedua patokan. Bentuknya terbaca pada grafis rendah. Pemain bisa membawa kartu pos ke jendela dan membandingkannya kembali. |
+| 7 | Panggilan jemputan terakhir | Di kamar yang benar ada daftar jemputan shift pagi. Bawa ke lobi dan panggil nama tamu lewat pengeras suara. Dari meja resepsionis pemain bisa melihatnya turun, mengembalikan kunci, lalu menyeberang ke peron. | Setelah kembali ke lokasi atau memuat simpanan, kunci tergantung di rak, buku tamu mencatat jam keluar, dan catatan kasus dapat dibaca di Tas. |
+
+Prioritas pertama untuk versi yang sudah dimainkan adalah nomor 1 dan 2. Untuk prototipe bab, cukup bangun kamar jaga, satu pintu koridor, dan ceruk aman. Minta pemain HP menemukan sosok lewat lubang intip lalu melewati pintu menggunakan isyarat ketukan, dengan suara dimatikan. Setelah aturan itu terbaca, lengkapi rute penginapan, tiga jendela, dan adegan jemputan.

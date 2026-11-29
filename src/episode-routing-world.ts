@@ -1,0 +1,15 @@
+import * as THREE from 'three';
+import type { Interactable } from './types';
+import {ROUTING_PANELS,ROUTING_CONSOLE,ROUTING_CAMERAS,routingPowered,type EpisodeRoutingState,type RoutingCamera} from './episode-routing';
+export function buildEpisodeRoutingWorld(scene:THREE.Scene,onOpen:(id:string)=>void){
+ const root=new THREE.Group();root.name='episodeRoutingWorld';scene.add(root);
+ const interactables:Interactable[]=[],lamps:THREE.MeshBasicMaterial[]=[];const cameras=new Map<RoutingCamera,THREE.PerspectiveCamera>();
+ const box=new THREE.BoxGeometry(1,1,1),shell=new THREE.MeshStandardMaterial({color:0x38594c,roughness:.8}),metal=new THREE.MeshStandardMaterial({color:0xa7aa89,roughness:.6});
+ const part=(x:number,y:number,z:number,w:number,h:number,d:number,mat:THREE.Material)=>{const m=new THREE.Mesh(box,mat);m.position.set(x,y,z);m.scale.set(w,h,d);root.add(m);return m;};
+ const label=(text:string,x:number,y:number,z:number)=>{const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d')!;ctx.fillStyle='#132b25';ctx.fillRect(0,0,512,128);ctx.fillStyle='#eee8bc';ctx.font='bold 28px monospace';ctx.textAlign='center';ctx.fillText(text,256,54);ctx.font='22px monospace';ctx.fillText('E · DAYA 2 / 3 SIRKUIT',256,96);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(1.65,.41),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide}));m.position.set(x,y,z);root.add(m);};
+ for(const p of ROUTING_PANELS){part(p.x,1.35,p.z,.9,.85,.15,shell);label(p.name.replace('Pengalih Daya','DAYA'),p.x,2.1,p.z+.1);for(let i=0;i<3;i++){const led=new THREE.MeshBasicMaterial({color:i===1?0x4a5c47:0xd8c370});lamps.push(led);part(p.x-.26+i*.26,1.35,p.z+.09,.12,.22,.04,led);}interactables.push({id:`routing_${p.id}`,label:p.name,hint:'E: pilih dua sirkuit · daya selalu dapat dialihkan kembali',position:new THREE.Vector3(p.x,1.35,p.z),radius:2,enabled:false,onInteract:()=>onOpen(p.id)});}
+ part(ROUTING_CONSOLE.x,.85,ROUTING_CONSOLE.z,1.45,.12,.65,metal);part(ROUTING_CONSOLE.x,1.2,ROUTING_CONSOLE.z,.88,.55,.12,shell);label('CCTV · KOMPLEKS JAM NOL',ROUTING_CONSOLE.x,1.7,ROUTING_CONSOLE.z+.09);
+ interactables.push({id:'routing_console',label:'CCTV Kompleks · Siaran Langsung',hint:'E: pantau penunggu dan bunyikan speaker area',position:new THREE.Vector3(ROUTING_CONSOLE.x,1.2,ROUTING_CONSOLE.z),radius:2,enabled:false,onInteract:()=>onOpen('console')});
+ for(const c of ROUTING_CAMERAS){const v=new THREE.PerspectiveCamera(74,16/9,.1,85);v.position.set(c.x,c.y,c.z);v.lookAt(c.look.x,c.look.y,c.look.z);v.updateMatrixWorld();cameras.set(c.id,v);scene.add(v);part(c.x,c.y+.08,c.z,.24,.16,.28,shell);}
+ return {root,interactables,setState(s:EpisodeRoutingState,active:boolean,powered:boolean){root.visible=active;for(const t of interactables)t.enabled=active&&powered;for(let i=0;i<lamps.length;i++)lamps[i].color.setHex(routingPowered(s,(['route','watch','mission'] as const)[i%3])?0xd8c370:0x34463b);},getCamera(id:RoutingCamera,aspect:number){const c=cameras.get(id)!;c.aspect=aspect;c.updateProjectionMatrix();return c;}};
+}

@@ -1,0 +1,7 @@
+#rally76-hud{position:fixed;z-index:66;left:max(.6rem,env(safe-area-inset-left));top:calc(env(safe-area-inset-top) + 4.55rem);width:min(47vw,220px);padding:4px;border-radius:7px;background:#102723e8;color:#fff1d0;font:600 12px/1.32 system-ui}
+#rally76-hud[hidden]{display:none}#rally76-hud>div:first-child{display:flex;align-items:center;gap:4px}#rally76-hud button{background:#24453f;border:1px solid #819d88;border-radius:4px;color:#fff0c7;font:inherit;min-height:40px;cursor:pointer}
+#rally76-hud>div:first-child button{min-height:30px;min-width:32px}.rally76-pad{display:flex;margin:.2rem 0}.rally76-pad button{flex:1}
+#rally76-hud button[aria-pressed=true]{background:#775c35;border-color:#f6c872}#rally76-swing{width:43%;min-height:44px!important}#rally76-auto{width:57%;min-height:44px!important}
+body.is-rally76-playing :is(#lt20-objective,#lt-focus-objective-peek){display:none!important}
+#rally76-dialog{margin:auto;max-width:31rem}#rally76-dialog button{min-height:44px}.rally76-dialog .exhibit74-feedback{overflow-wrap:anywhere}
+@media(max-height:460px){#rally76-hud{top:calc(env(safe-area-inset-top) + 2.5rem);width:175px}#rally76-dialog canvas{max-height:22vh;object-fit:contain}}

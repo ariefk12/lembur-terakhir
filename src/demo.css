@@ -1,0 +1,25 @@
+.lt-demo-link{display:block;margin-top:14px;color:#d4d5ac;text-align:center;font:12px/1.6 'JetBrains Mono',monospace;text-underline-offset:4px}
+.lt-demo-intro{margin:0 0 15px;padding:14px;border:1px solid #778967;border-radius:6px;color:#cdd4b9;font:12px/1.8 'JetBrains Mono',monospace}
+.lt-demo-intro strong{color:#f0e9c6}
+.lt-demo-end .lt-home-shell{max-width:680px;padding-bottom:30px}
+.lt-demo-heading{margin:26px 0}
+.lt-demo-heading h1{margin:0 0 12px;font-size:clamp(27px,6vw,38px);color:#ece6c4}
+.lt-demo-heading p,.lt-demo-form p{font:12px/1.8 'JetBrains Mono',monospace;color:#c3ccb0}
+.lt-demo-heading .lt-demo-stats{font-size:11px;color:#b2c09a}
+.lt-demo-form{display:grid;gap:15px;margin-bottom:16px;padding:20px;border:1px solid #6d805b;border-radius:8px;background:#1b3025}
+.lt-demo-form h2{font-size:20px;margin:0;color:#e8e4bf}
+.lt-demo-form p{margin:0}
+.lt-demo-form label{display:grid;gap:8px;color:#d4dac1;font:12px/1.6 'JetBrains Mono',monospace;min-width:0}
+.lt-demo-form select,.lt-demo-form textarea{width:100%;min-width:0;min-height:44px;box-sizing:border-box;padding:11px 9px;border:1px solid #7f946b;border-radius:4px;background:#10271d;color:#e1e5cf;font:12px/1.5 'JetBrains Mono',monospace}
+.lt-demo-form textarea{resize:vertical}
+.lt-demo-form small{color:#b5c09e;font:10px/1.6 'JetBrains Mono',monospace}
+.lt-demo-ratings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.lt-demo-end :focus-visible,.lt-demo-link:focus-visible{outline:2px solid #e4d2a2;outline-offset:4px}
+.lt-demo-end #lt-demo-menu{width:100%;min-height:44px}
+.lt-demo-store{margin:0 0 18px;padding:18px;border:1px solid #d1c58d;border-radius:8px;background:linear-gradient(135deg,#193326,#10221a)}
+.lt-demo-store h2{margin:0 0 8px;font-size:20px;color:#f3e8be}
+.lt-demo-store p{margin:0 0 14px;font:12px/1.7 'JetBrains Mono',monospace;color:#cdd8bc}
+.lt-demo-store-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lt-demo-store-actions a{text-decoration:none;text-align:center;display:grid;place-items:center;min-height:46px}
+.lt-demo-store-actions a:first-child{grid-column:1/-1}
+@media(max-width:540px){.lt-demo-ratings,.lt-demo-store-actions{grid-template-columns:1fr}.lt-demo-form{padding:15px}.lt-demo-intro{font-size:11px}}

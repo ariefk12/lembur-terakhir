@@ -1,0 +1,289 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Standalone demo exit outcomes</title>
+<iframe id="demo" title="Standalone demo" width="640" height="480"></iframe>
+<script type="module">
+  const demo = document.querySelector('#demo');
+  const lang = new URLSearchParams(location.search).get('lang');
+  const t = (id, en) => lang === 'id' ? id : en;
+  const key = 'lt_public_demo_checkpoint_v1';
+  const game = () => demo.contentWindow;
+  const find = selector => demo.contentDocument.querySelector(selector);
+  const click = selector => find(selector).click();
+  const prior = [
+    { floor: 5, choice: 'lift', correct: true, activeSeconds: 10 },
+    { floor: 4, choice: 'emergency', correct: true, activeSeconds: 20 },
+    { floor: 3, choice: 'lift', correct: true, activeSeconds: 30 },
+  ];
+  function equal(actual, expected, label) {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      throw Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    }
+  }
+  async function navigate(src) {
+    const loaded = new Promise(resolve => demo.addEventListener('load', resolve, { once: true }));
+    demo.src = src;
+    await loaded;
+  }
+  async function loadDemo(bytes) {
+    // Let the previous game finish its unload saves before installing this case's checkpoint.
+    await navigate('about:blank');
+    if (bytes === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, bytes);
+    await navigate('/?lang=' + lang);
+    equal(game().localStorage.getItem(key), bytes, 'fixture checkpoint at Home');
+    equal(find('#pd-continue').hidden, bytes === null, 'Home is ready with the seeded slot');
+  }
+  async function start(floor, sanity, lift = false) {
+    const decisions = floor === 2 ? prior : [];
+    const run = { floor, sanity, caffeine: 60, task: true, coffee: false, cat: false,
+      activeSeconds: 40, decisions, revisions: decisions.length + 1, firstLaptopSeconds: 5 };
+    const pose = lift ? { x: 0, z: -7.5, yaw: 0 } : { x: 6.5, z: 7.2, yaw: Math.PI };
+    await loadDemo(JSON.stringify({ schema: 1, protocol: 'public-demo-1',
+      savedAt: '2026-01-01T00:00:00.000Z', run, pose }));
+    let clock = game().performance.now();
+    game().performance.now = () => clock;
+    async function frames(count) {
+      for (let i = 0; i < count; i++) {
+        clock += 50;
+        await new Promise(resolve => game().requestAnimationFrame(resolve));
+      }
+    }
+    await frames(1);
+    click('#pd-continue');
+    const label = lift
+      ? t('[E] Lift — kantor normal', '[E] Elevator — normal office')
+      : t('[E] Pintu darurat — ada anomali', '[E] Emergency exit — anomaly');
+    const prompt = find('#pd-interact');
+    await frames(1);
+    for (let i = 0; i < 60 && (!prompt.checkVisibility() || prompt.textContent !== label); i++) {
+      await new Promise(resolve => game().requestAnimationFrame(resolve));
+    }
+    equal([prompt.checkVisibility(), prompt.textContent], [true, label], 'exit in reach');
+    return frames;
+  }
+  async function readResult() {
+    const title = find('#pd-end-title').textContent;
+    const description = find('#pd-end-title + p').textContent;
+    // Read the exact blob linked by the report form. Suppress the disk download.
+    const anchor = game().HTMLAnchorElement.prototype;
+    const original = anchor.click;
+    let json;
+    anchor.click = function () {
+      equal(/^lembur-terakhir-playtest-\d+\.json$/.test(this.download), true, 'local report filename');
+      equal(this.protocol, 'blob:', 'report stays local');
+      json = game().fetch(this.href).then(response => response.json());
+    };
+    try {
+      click('#pd-download');
+      const report = await json;
+      equal(report.language, lang, 'report language');
+      return { title, description, report };
+    } finally {
+      anchor.click = original;
+    }
+  }
+  function blockStorage(method, onBlocked = () => {}) {
+    const proto = game().Storage.prototype, original = proto[method];
+    proto[method] = function (name, ...args) {
+      if (name === key) {
+        onBlocked();
+        throw new DOMException('Synthetic storage failure', 'QuotaExceededError');
+      }
+      return original.call(this, name, ...args);
+    };
+    return () => { proto[method] = original; };
+  }
+  async function stopWithBlockedRemoval() {
+    await loadDemo(null);
+    click('#pd-start');
+    click('#pd-pause');
+    const bytes = localStorage.getItem(key);
+    equal(Boolean(bytes), true, 'ordinary shift has a checkpoint');
+    let blocked = 0;
+    const allow = blockStorage('removeItem', () => blocked++);
+    click('#pd-stop');
+    return { bytes, allow, attempts: () => blocked };
+  }
+  async function checkQuitCleanup() {
+    const warning = t('Shift sudah berakhir, tetapi checkpoint-nya belum bisa dihapus. Biarkan tab ini terbuka dan coba lagi saat penyimpanan tersedia.',
+      'Your shift has ended, but its checkpoint could not be removed. Keep this tab open and retry when storage is available.');
+    const notice = () => find('#pd-cleanup [role="status"]')?.textContent ?? null;
+    const blocked = await stopWithBlockedRemoval();
+    const endNotice = notice();
+    equal((await readResult()).report.outcome, 'quit', 'blocked deletion preserves the report');
+    equal(localStorage.getItem(key), blocked.bytes, 'blocked removal preserved the bytes');
+    blocked.allow();
+    click('#pd-replay');
+    equal([endNotice, localStorage.getItem(key) === null, find('#pd-continue').hidden],
+      [warning, true, true], 'Stop warning and automatic retry on returning Home');
+
+    const persistent = await stopWithBlockedRemoval();
+    equal(find('#pd-cleanup button').textContent, t('Coba hapus checkpoint lagi', 'Retry checkpoint removal'), 'localized retry action');
+    find('textarea').value = 'synthetic feedback';
+    click('#pd-cleanup button');
+    equal((await readResult()).report.feedback.comment, 'synthetic feedback', 'retry preserves feedback');
+    click('#pd-replay');
+    equal(notice(), warning, 'persistent failure explained on Home');
+    equal(find('#pd-continue').hidden, true, 'ended checkpoint excluded from Continue');
+    click('#pd-continue'); // A stale activation must also recheck the record.
+    equal(Boolean(find('.pd-home')), true, 'stale Continue cannot resume the ended run');
+    for (let i = 0; i < 4; i++) await new Promise(resolve => game().requestAnimationFrame(resolve));
+    equal(persistent.attempts(), 3, 'one attempt per Stop, explicit retry and return Home');
+    equal(localStorage.getItem(key), persistent.bytes, 'permanent denial preserves the slot');
+    persistent.allow();
+    click('#pd-cleanup button');
+    equal([localStorage.getItem(key), notice(), find('#pd-continue').hidden], [null, null, true], 'manual retry after recovery');
+
+    for (const onHome of [false, true]) await checkPeerReplacement(onHome);
+
+    const frames = await start(5, 20);
+    click('#pd-interact'); // Wrong exit exhausts the remaining sanity.
+    const allow = blockStorage('removeItem');
+    await frames(25);
+    equal(notice(), warning, 'automatic loss explains cleanup failure');
+    allow();
+    click('#pd-cleanup button');
+    equal([localStorage.getItem(key), notice()], [null, null], 'explicit retry from results');
+    equal((await readResult()).report.outcome, 'failed', 'successful retry retains the loss');
+  }
+  async function checkPeerReplacement(onHome) {
+    const replaced = await stopWithBlockedRemoval();
+    if (onHome) click('#pd-replay');
+    const peer = document.createElement('iframe');
+    const ready = new Promise(resolve => peer.addEventListener('load', resolve, { once: true }));
+    peer.src = '/?lang=' + lang;
+    document.body.append(peer);
+    await ready;
+    try {
+      const other = peer.contentWindow;
+      const updated = onHome && new Promise(resolve => {
+        function changed(event) {
+          if (event.key !== key || event.newValue === replaced.bytes) return;
+          game().removeEventListener('storage', changed);
+          resolve();
+        }
+        game().addEventListener('storage', changed);
+      });
+      other.confirm = () => true;
+      other.document.querySelector('#pd-start').click();
+      other.document.querySelector('#pd-pause').click();
+      const peerBytes = other.localStorage.getItem(key);
+      equal(peerBytes !== replaced.bytes, true, 'peer wrote a distinct checkpoint');
+      replaced.allow();
+      if (onHome) await updated;
+      else click('#pd-replay'); // Before the peer's storage event reaches the results window.
+      equal(localStorage.getItem(key), peerBytes, 'returning Home preserves the exact replacement');
+      equal([Boolean(find('#pd-cleanup')), find('#pd-continue').hidden], [false, false], 'Home offers independent progress');
+      let prompts = 0;
+      game().confirm = () => { prompts++; return false; };
+      click('#pd-start');
+      equal(prompts, 1, 'new shift still protects peer progress');
+      click('#pd-continue');
+      equal(find('.pd-modal').hidden, true, 'Continue loads the peer checkpoint');
+      equal(localStorage.getItem(key), peerBytes, 'Continue leaves peer checkpoint intact');
+      click('#pd-pause');
+      click('#pd-menu');
+      other.document.querySelector('#pd-menu').click();
+    } finally {
+      peer.remove();
+    }
+  }
+  window.runTest = async () => {
+    await checkQuitCleanup();
+    for (const outcome of ['completed', 'failed']) {
+      const win = outcome === 'completed';
+      const message = win ? t('Kamu sudah sampai di lobi.', 'You reached the lobby.') : t('Kewarasanmu habis.', 'Your sanity ran out.');
+      for (const action of ['stop', 'menu', 'resume']) {
+        const frames = await start(win ? 2 : 5, win ? 80 : 20);
+        click('#pd-interact');
+        await frames(4); // Pause 0.20 s into the 1.20 s exit transition.
+        equal(find('.pd-notice').textContent, message, 'decided exit notice');
+        click('#pd-pause');
+        const status = find('#pd-save-status[role="status"]');
+        equal(status.textContent, message + ' ' + t('Lihat hasil untuk mengunduh laporan shift.',
+          'View your results to download the shift report.'), 'terminal checkpoint status');
+        equal(localStorage.getItem(key), null, 'terminal checkpoint cleared');
+        equal(find('#pd-menu').textContent, t('Lihat hasil', 'View results'), 'terminal menu action');
+        equal(find('#pd-stop').textContent, t('Beri feedback', 'Give feedback'), 'terminal Stop action');
+        if (action === 'stop') {
+          click('.pd-settings summary');
+          const select = find('#pd-language');
+          select.value = lang === 'en' ? 'id' : 'en';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          equal(select.value, lang, 'terminal result retained in current language');
+          equal(status.textContent, t('Lihat hasil shift ini dahulu. Bahasa bisa diganti di menu.',
+            'View your shift results first. You can change language from the menu.'), 'terminal language guidance');
+        }
+        click('#pd-' + action);
+        if (action === 'resume') await frames(21);
+        const { title, description, report } = await readResult();
+        equal(find('#pd-cleanup'), null, 'successful finish has no cleanup warning');
+        equal(report.outcome, outcome, action + ' exported outcome');
+        equal(title, win ? t('Kamu boleh pulang.', 'You may go home.') : t('Shift berhenti di sini.', 'Your shift ends here.'), action + ' end title');
+        equal(description, win ? t('Empat keputusan tepat. Terima kasih sudah bermain.', 'Four correct decisions. Thank you for playing.')
+          : t('Kewarasanmu habis. Ceritakan pengalamanmu agar kami dapat memperbaikinya.', 'Your sanity ran out. Tell us what happened so we can improve the game.'), action + ' end screen');
+        equal(report.metrics.decisions, [...(win ? prior : []),
+          { floor: win ? 2 : 5, choice: 'emergency', correct: win, activeSeconds: 40 }], 'decision history');
+        click('#pd-replay');
+        equal(find('#pd-continue').hidden, true, 'finished shift has no Continue');
+      }
+    }
+
+    const finalFrames = await start(2, 80);
+    const previous = localStorage.getItem(key);
+    click('#pd-interact');
+    await finalFrames(4);
+    const allowRemoval = blockStorage('removeItem');
+    click('#pd-pause');
+    equal(find('#pd-save-status').textContent, t('Shift sudah berakhir, tetapi checkpoint lama gagal dihapus. Kamu tetap bisa melihat hasil shift.',
+      'The shift has ended, but the previous checkpoint could not be cleared. You can still view your results.'), 'actual cleanup failure');
+    equal(localStorage.getItem(key), previous, 'blocked cleanup preserved original bytes');
+    allowRemoval();
+    click('#pd-stop');
+    equal((await readResult()).report.outcome, 'completed', 'cleanup failure preserved the win');
+    equal(localStorage.getItem(key), null, 'finish retried cleanup');
+
+    const frames = await start(5, 80, true);
+    click('#pd-interact');
+    await frames(4);
+    click('#pd-pause');
+    const saved = t('Progres tersimpan di perangkat ini.', 'Progress saved on this device.');
+    equal(find('#pd-save-status').textContent, saved, 'resumable exit saved');
+    click('#pd-menu');
+    equal(JSON.parse(localStorage.getItem(key)).run.floor, 4, 'next floor checkpoint');
+    click('#pd-continue');
+    equal(find('#pd-floor').textContent, t('Lantai 4', 'Floor 4'), 'Continue resumed next floor');
+    const good = localStorage.getItem(key);
+    const retry = blockStorage('setItem');
+    click('#pd-pause');
+    equal(find('#pd-save-status').textContent, t('Penyimpanan tidak tersedia. Jangan tutup halaman jika ingin melanjutkan.',
+      'Saving is unavailable. Keep this page open to retain progress.'), 'actual write failure');
+    click('#pd-menu');
+    equal(find('#pd-save-status').textContent, t('Gagal menyimpan. Kosongkan ruang lalu coba lagi, atau lanjutkan shift ini.',
+      'Save failed. Free up storage and retry, or resume this shift.'), 'failed retry kept shift paused');
+    equal(localStorage.getItem(key), good, 'previous checkpoint bytes preserved');
+    retry();
+    click('#pd-menu');
+    click('#pd-continue');
+    click('#pd-pause');
+    click('#pd-stop');
+    const quit = await readResult();
+    equal(quit.report.outcome, 'quit', 'ordinary Stop');
+    equal(quit.description, t('Terima kasih sudah mencoba. Apa yang membuatmu berhenti?',
+      'Thanks for trying the demo. What made you stop?'), 'quit screen');
+    equal(localStorage.getItem(key), null, 'ordinary quit cleared checkpoint');
+
+    const wrongExit = await start(3, 60);
+    click('#pd-interact');
+    await wrongExit(4);
+    click('#pd-pause');
+    equal(find('#pd-save-status').textContent, saved, 'survived a wrong exit');
+    click('#pd-menu');
+    const penalized = JSON.parse(localStorage.getItem(key)).run;
+    equal([penalized.floor, penalized.sanity, penalized.task], [5, 32, false], 'resumable penalty');
+    click('#pd-continue');
+    equal(find('#pd-floor').textContent, t('Lantai 5', 'Floor 5'), 'Continue after a wrong exit');
+    return 'Win/loss × Stop/menu/Resume, blocked Stop cleanup, manual and Home retries, peer replacement, and ordinary quit.';
+  };
+</script>

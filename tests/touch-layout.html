@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<title>Touch control layout saving</title>
+<style>
+  #lt-touch-controls { position: fixed; inset: 0; pointer-events: none; }
+  #lt-joystick-zone { position: absolute; width: 100px; height: 100px; left: 14px; bottom: 26px; }
+</style>
+<div id="ui-root">
+  <section id="lt-home-settings"><div class="lt-home-detail-body"></div></section>
+  <section id="lt-settings-modal"><div class="lt-settings-body"></div></section>
+  <div id="lt-touch-controls"><div id="lt-joystick-zone"></div></div>
+</div>
+<script type="module">
+  import { createScopedStorage } from '../src/game-storage';
+  const storage = createScopedStorage(() => sessionStorage, 'touch-layout-fixture:' + location.search + ':');
+  Object.defineProperty(window, 'localStorage', { value: storage });
+  window.prepareLayout = async () => {
+    const { startLocalizedGame } = await import('../src/full-language');
+    const { ComfortUI } = await import('../src/comfort-ui');
+    await new Promise(resolve => startLocalizedGame(resolve));
+    const key = 'lembur_terakhir_touch_layout_v28', profile = 'lembur_terakhir_player_profile_v3';
+    const write = storage.setItem, attempts = [], otherWrites = [];
+    if (!storage.getItem(profile)) write(profile, 'synthetic profile');
+    let blocked = true;
+    storage.setItem = (k, value) => {
+      if (k === key) {
+        attempts.push(value);
+        if (blocked) throw new DOMException('Synthetic layout write refusal', 'QuotaExceededError');
+      } else otherWrites.push(k);
+      write(k, value);
+    };
+    new ComfortUI();
+    window.fixture = {
+      block(value) { blocked = value; }, attempts,
+      stored: () => storage.getItem(key),
+      unrelated: () => [otherWrites, storage.getItem(profile)],
+    };
+  };
+</script>
+</html>

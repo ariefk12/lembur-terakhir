@@ -1,0 +1,20 @@
+# Putaran Terakhir · v38.0.0
+
+**Sudah aktif pada alamat web yang sama.** Seluruh delapan fitur v38.0.0 telah diimplementasikan dan lulus audit 18 laporan. Perjalanan sentuh web publik sampai laporan 07.30, kedatangan save v37 asli, regresi Bayangan Kedua, keyboard penuh serta pembaruan offline sudah lulus. [Matriks penerimaan](</Users/arifkurniawan/Documents/ChatGPT/lembur terakhir/artifacts/v38/acceptance-matrix.json>).
+
+Seusai laporan 07.15, Paviliun Gerbang memisahkan lobi barat dengan ruang penerimaan timur. Petugas tetap menghuni kompartemen II, sementara berkas di baki III perlu melewati cap barat lalu embos timur sebelum gerbang pulang dibuka.
+
+1. **Status kanopi dan penghalang.** Papan, label serta pemeriksaan membedakan takik saat ini, tujuan, gerakan, kedudukan sejajar dan pengunci. Keadaan tertahan menjelaskan pemain, sosok atau keduanya berdasarkan lintasan tiang. Panduan meminta menunggu jika kanopi sedang menuju takik yang dibutuhkan.
+2. **Belokan dekat.** Panduan memilih belokan yang dapat dicapai sebelum tujuan, termasuk ketika mengitari meja laporan, tiang dan pintu. Ruang tubuh serta bidang teduh yang berbahaya ikut diperhitungkan. Pilihan tiga detik dan Ikuti rute tetap tersedia.
+3. **Pencocokan penjemputan ringkas.** Pola lubang dan segel yang ditemukan disematkan di atas tabel tiga tempat. Progres pemeriksaan dan tanda kecocokan manual ikut tersimpan. Dokumen lengkap dapat dibuka serta diperbesar tersendiri; catatan manual tidak menggantikan pemeriksaan tempat atau memilih jawaban.
+4. **Paviliun Gerbang.** Lobi barat, pintu putar, bilik cap, ruang penerimaan timur, bilik embos serta halaman akhir tersambung dari halaman laporan v37. Jalan pintas utara dibuka dari sisi timur setelah penyeberangan. Menu mulai langsung, denah dan panduan ikut diperluas; salinan awal tidak menyelesaikan kasus terdahulu.
+5. **Penunggu Kompartemen Dua.** Petugas terikat pada sektor lantai yang ikut poros. Tubuh, nomor dan posisi kakinya memperlihatkan kompartemen yang harus dihindari. Contoh aman memperlihatkan seperempat putaran lalu putaran balik. Kontak memulihkan pemain ke lobi bersama bukti.
+6. **Putaran fisik dan pengunci.** Pintu pengaman menutup sebelum poros bergerak. Putaran searah atau berlawanan jarum jam membawa lantai, sekat, baki dan pemain bersama secara bertahap. Gerakan dapat dihentikan, dilanjutkan dan dibalik. Pengunci hanya masuk ketika bukaan sejajar; penghalang menahan gerak dan pandangan tidak diputar paksa.
+7. **Cap lalu embos.** Laci servis mengantar lembar ke baki III. Putar baki ke stasiun cap barat, menyeberang melalui sektor kosong, lalu gunakan stasiun embos dari sisi timur. Kembalikan lembar untuk pemeriksaan barat. Bekas urutan salah dapat dilihat dan lembar dapat diganti. Lokasi berkas, laci serta hasil alat ikut simpanan.
+8. **Pelepasan 07.30.** Sesudah berkas sah dan jalan pintas terbuka, sejajarkan kompartemen II dengan pintu timur lalu kunci poros. Motor tetap terkunci selama pintu petugas terbuka. Petugas berjalan menuju pos gerbang dan menunggu bila jalur tertutup. Ambil tanda, catat bersama berkas sah dan buka gerbang ke laporan 07.30.
+
+Rilis aktif memakai [link utama](https://lembur-terakhir.ariepologeek.workers.dev/), tanpa alamat baru. Hasil pemeriksaan dicatat dalam [VALIDASI-v38.md](</Users/arifkurniawan/Documents/ChatGPT/lembur terakhir/VALIDASI-v38.md>); gunakan **Terapkan pembaruan** di beranda dan buka bab hotel sekali online untuk menyediakan modul terbaru bagi permainan offline.
+
+Aktivasi v38 melayani 100% lalu lintas sejak 16 November 2026. Deployment `a977f44e-0770-40cc-8860-cbbf3cc2d25c`; versi unggahan `fe4021a9-74d9-49e7-a306-3141945e5ddd`. [Bukti aktivasi](</Users/arifkurniawan/Documents/ChatGPT/lembur terakhir/artifacts/v38/deployment.json>) memuat paket SHA-256 yang sama dengan paket rilis teruji.
+
+Perjalanan keyboard diverifikasi dalam dua sesi kontrol biasa yang tersambung melalui checkpoint asli tanpa perubahan. Pengujian HP memakai emulasi sentuh Chromium; iPhone fisik belum tersedia. Batas serta metode setiap pemeriksaan tercatat dalam dokumen validasi.

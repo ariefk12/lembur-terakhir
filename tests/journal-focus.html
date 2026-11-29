@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Journal keyboard focus</title>
+<button id="opener">Jurnal Lembur</button>
+<div id="ui-root"></div>
+<script type="module">
+  import { createScopedStorage } from '../src/game-storage';
+  Object.defineProperty(window, 'localStorage', { value: createScopedStorage(() => sessionStorage, crypto.randomUUID() + ':') });
+  window.createJournalFixture = async () => {
+    const { startLocalizedGame } = await import('../src/full-language');
+    const { JournalUI } = await import('../src/journal-ui');
+    await new Promise(resolve => startLocalizedGame(resolve));
+    const calls = [];
+    const model = {
+      fair: true,
+      notes: ['memo', 'log["2"]'].map(id => ({ id, title: id, text: 'Catatan', body: ['Kantor utama'] })),
+    };
+    const ui = new JournalUI({
+      onModalChange: open => calls.push(open ? 'open' : 'close'),
+      onNavigate: target => calls.push(target),
+      onGhostNotebook: () => calls.push('ghosts'), onMessages: () => calls.push('messages'),
+      canViewFair: () => model.fair, onFairNotes: () => calls.push('fair'),
+      canViewKite: () => true, onKiteSketch: () => calls.push('kite'),
+    });
+    const pages = Array.from({ length: 30 }, (_, i) => ({ id: 'page-' + i, title: 'Memo ' + i, text: 'Kantor utama' }));
+    let wallet = 100;
+    function refresh() {
+      wallet++;
+      ui.update({
+        revision: String(wallet), floor: 1, mode: 'Normal', walletRp: wallet, headline: 'Kantor utama',
+        tabs: { summary: [], notes: [{ id: 'files', title: 'Catatan', entries: [...model.notes, ...pages] }], crew: [] },
+      }, true);
+    }
+    document.querySelector('#opener').onclick = () => ui.open();
+    refresh();
+    return { refresh, model, calls };
+  };
+</script>
+</html>

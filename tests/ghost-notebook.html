@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<title>Ghost notebook discoveries</title>
+<button id="open-evidence" type="button">Album &amp; Papan Investigasi</button>
+<div id="ui-root"></div>
+<script type="module">
+  import { startLocalizedGame } from '../src/full-language';
+  import { GhostNotebook, ghostPage } from '../src/ghost-notebook';
+  import { displayText } from '../src/language';
+  import { gameStorage } from '../src/game-storage';
+  import { InvestigationAlbumStore } from '../src/investigation-album';
+  import { InvestigationAlbumUI } from '../src/investigation-album-ui';
+
+  await new Promise(resolve => startLocalizedGame(resolve));
+  const album = new InvestigationAlbumStore(gameStorage);
+  const notebook = new GhostNotebook(album, () => {}, () => {});
+  const evidence = new InvestigationAlbumUI(album, { onGhostNotebook: () => notebook.open(true) });
+  document.querySelector('#open-evidence').onclick = () => evidence.open('synthetic-notebook');
+  window.fixture = { notebook, ghostPage, displayText };
+</script>
+</html>

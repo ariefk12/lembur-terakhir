@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Letter puzzle keyboard focus</title>
+<button id="opener">Surat Laras yang Tercabik</button>
+<div id="ui-root"></div>
+<script type="module">
+  import { createScopedStorage } from '../src/game-storage';
+  Object.defineProperty(window, 'localStorage', { value: createScopedStorage(() => sessionStorage, crypto.randomUUID() + ':') });
+  window.prepareLetter = async () => {
+    const { startLocalizedGame } = await import('../src/full-language');
+    const { LetterPuzzleUI } = await import('../src/letter-puzzle-ui');
+    const { createLetterPuzzle, letterPuzzleAction } = await import('../src/letter-puzzle');
+    await new Promise(resolve => startLocalizedGame(resolve));
+    const state = { ...createLetterPuzzle(), slots: [0, 1, 2, 3, 4], rotations: [0, 0, 0, 0, 1], selected: 4 };
+    const modalChanges = [];
+    let reveals = 0;
+    const ui = new LetterPuzzleUI({
+      onAction(action) {
+        const effect = letterPuzzleAction(state, action);
+        ui.update(state, effect.message);
+        if (effect.revealed) reveals++;
+      },
+      onModalChange: open => modalChanges.push(open),
+    });
+    document.querySelector('#opener').onclick = () => ui.open(state);
+    window.letter = { state, modalChanges, get reveals() { return reveals; } };
+  };
+</script>
+</html>

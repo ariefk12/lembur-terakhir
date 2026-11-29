@@ -1,0 +1,27 @@
+# v54.0.0 · Upah yang Tertahan
+
+Build lokal menyambungkan meja pengalihan K-43 ke pemeriksaan absensi di Gudang Berita Acara. Laporan 11.00 membawa pemain ke Kantor Kas Malam untuk menyelidiki apakah upah Darman sampai ke tangannya. Mulai dari simpanan yang memiliki laporan 10.45 atau langsung melalui **Pilih bab → Mulai Upah yang Tertahan**.
+
+## Perbaikan untuk pemain
+
+| Urutan | Usulan | Cara mengujinya |
+| --- | --- | --- |
+| 1 | **Baca percakapan per halaman di HP.** Saat mode baca manual aktif, bagi pesan panjang sesuai tinggi layar yang tersedia. Sediakan **Kembali**, **Lanjut**, dan nomor halaman kecil di dalam kotak dialog. Pertahankan kalimat yang sedang dibaca saat ukuran teks atau orientasi berubah. | Buka catatan Laras di resepsionis pada lebar 320 piksel dengan teks besar. Baca sampai kata terakhir, kembali satu halaman, lalu putar HP. Seluruh isi masih bisa dibaca dan kotak dialog berada di luar area joystick dan Interaksi. |
+| 2 | **Tandai pintu tempat pemain masuk.** Di denah ruangan, beri pintu terakhir yang benar-benar dilewati keterangan seperti **Masuk dari Gudang Berita Acara**. Sentuh untuk memakai rute kembali yang tersedia. | Masuk ke aula kas, jelajahi dua sudut ruangan, lalu muat ulang. Pintu masuk yang sama masih ditandai. Membuka grendel lain baru mengganti penanda setelah pemain melewatinya. |
+| 3 | **Susun kronologi dari bukti di Tas.** Pisahkan waktu kejadian dari waktu penulisan laporan. Ketuk satu kejadian untuk membuka sumbernya. Tampilkan hanya fakta yang sudah ditemukan di slot aktif. | Setelah menyelesaikan v52, kejadian K-43 pukul 10.08 dapat dibuka dari kronologi beserta rujukan laporan 10.45. Slot yang baru menemukan rekaman belum memuat kesimpulan tentang isi kotak. |
+
+## Fitur bab baru
+
+| Urutan | Usulan | Cara mengujinya |
+| --- | --- | --- |
+| 4 | **Jelajahi Kantor Kas Malam.** Dari loket gudang, ikuti serambi beratap ke aula pengambilan upah. Kaca loket memisahkan sisi pegawai dari sisi pelanggan. Keduanya dapat dicapai dengan berjalan kaki dan dikenali dari papan yang terbaca dari aula. | Pemain dari simpanan 11.00 bisa berjalan ke kantor kas dan kembali lewat serambi. Mulai dari **Pilih bab** memberi akses ke ringkasan absensi Darman yang diperlukan. |
+| 5 | **Periksa gulungan mesin hitung.** Daftar upah menandai shift Darman sebagai lunas. Putar gulungan untuk melihat jumlah kas sebelum dan sesudah nomor slip itu. Coba dulu satu pembayaran biasa agar terlihat bagaimana saldo berkurang. Pada slip Darman saldo ternyata tetap. Tandai kedua baris lalu ambil salinan potongan pita. | Gulungan bisa diputar maju dan mundur dengan tombol sentuh atau keyboard. Satuan uang serta nomor slip terbaca di HP. Salah memilih baris bisa langsung diperbaiki. Posisi dan tanda bertahan saat dimuat ulang. |
+| 6 | **Temui Kasir Tengah Malam.** Kursinya mula-mula kosong, tetapi di kaca terlihat tangan yang masih menghitung. Jika pemain memasuki sisi pegawai, kursi berputar dan Kasir bangkit mengejar sampai ke ambang aula. Jika pemain menyerahkan salinan pita lewat laci pelanggan, sosok yang sama duduk melayani dan mengambilkan amplop dari lemari retur. | Tanda kursi dan gerak tubuh memberi waktu untuk mundur meski suara dimatikan. Kedua perilaku dapat dicoba. Jika tertangkap, pemain kembali ke aula dan tetap membawa bukti. Amplop dapat diterima satu kali. |
+| 7 | **Catat laporan 11.15.** Periksa segel utuh dan nomor slip pada amplop retur. Sandingkan dengan baris mesin hitung untuk menyimpulkan bahwa upah Darman disiapkan, ditandai lunas, lalu dikembalikan ke lemari kas. Arsipkan alasannya beserta kedua sumber. | Sebelum menerima amplop, pemain baru bisa mencatat kejanggalan saldo. Setelah memeriksa segelnya, pemain bisa menyelesaikan laporan, mengoreksi pilihan keliru, dan membaca laporan 11.00 serta 11.15 setelah melanjutkan simpanan. |
+
+## Hasil pengujian lokal
+
+- Pada layar 320 piksel dengan teks besar, dua bacaan buku absen Laras terbaca hingga kata terakhir. Percakapan yang lebih panjang dapat dibalik halamannya dan posisi baca bertahan saat layar diputar. Kotak dialog berada di luar joystick dan tombol Interaksi pada kedua browser. [Chromium](artifacts/v54/chromium-dialog.json) · [WebKit](artifacts/v54/webkit-dialog.json) · [Tampilan catatan di HP](artifacts/v54/webkit-laras.jpg)
+- Perjalanan sentuh dimulai dari slot yang menyelesaikan laporan 10.45 di build v52. Pemain mengikuti kotak K-43, mengoreksi pilihan lembar, memuat ulang setelah laporan 11.00, kembali lewat pintu serambi, dan memeriksa lagi penanda masuk setelah memuat ulang. Tanda pada pita tetap ada setelah permainan ditutup. Pemain tertangkap Kasir dari sisi pegawai, membawa pita ke laci pelanggan, memeriksa amplop, memperbaiki kesimpulan dan membuka kedua laporan kembali dari Tas. [Perjalanan dari v52](artifacts/v54/release-touch-journey.json)
+- Dari **Pilih bab**, perjalanan keyboard dan mouse menuntaskan laporan 11.15 dengan rujukan 11.00. Bukti, waktu transaksi yang diketahui, serta jam laporan diperiksa dengan membandingkan dua slot yang memiliki temuan berbeda. [Perjalanan desktop](artifacts/v54/keyboard-journey.json) · [Aturan kasus dan penanda pintu](artifacts/v54/rules.json)
+- Build penuh dan demo lulus. Paket offline v52 diperbarui di alamat lokal yang sama. Setelah modul hotel siap dan jaringan diputus, v54 membuka kembali slot lama dengan laporan 10.45. Pengujian HP menggunakan emulasi browser. Paket v54 tersedia secara lokal. [Uji pembaruan offline](artifacts/v54/offline.json) · [Manifest paket](artifacts/v54/candidate/worker-manifest.json)

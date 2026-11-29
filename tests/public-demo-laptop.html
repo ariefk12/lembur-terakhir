@@ -1,0 +1,127 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Public demo laptop interruptions</title>
+<iframe id="demo" title="Standalone demo" width="640" height="480"></iframe>
+<script type="module">
+  const demo = document.querySelector('#demo');
+  const lang = new URLSearchParams(location.search).get('lang');
+  const key = 'lt_public_demo_checkpoint_v1';
+  const pose = { x: 2, z: -4, yaw: Math.PI }; // In the aisle facing the laptop.
+  const seed = { schema: 1, protocol: 'public-demo-1', savedAt: '2026-01-01T00:00:00.000Z', pose,
+    run: { floor: 5, sanity: 80, caffeine: 60, task: false, coffee: false, cat: false,
+      activeSeconds: 40, decisions: [], revisions: 0, firstLaptopSeconds: null } };
+  const saved = () => JSON.parse(localStorage.getItem(key));
+  const find = selector => demo.contentDocument.querySelector(selector);
+  const click = selector => find(selector).click();
+  const frame = () => new Promise(resolve => demo.contentWindow.requestAnimationFrame(resolve));
+  function equal(actual, expected, label) {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      throw Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    }
+  }
+  function keyboard(type, key, code) {
+    demo.contentDocument.activeElement.dispatchEvent(new demo.contentWindow.KeyboardEvent(type, { key, code, bubbles: true, cancelable: true }));
+  }
+  function togglePause() {
+    keyboard('keydown', 'p', 'KeyP');
+    keyboard('keyup', 'p', 'KeyP');
+  }
+  function backgroundAndReturn() {
+    const doc = demo.contentDocument;
+    Object.defineProperty(doc, 'hidden', { configurable: true, value: true });
+    try { doc.dispatchEvent(new Event('visibilitychange')); }
+    finally { delete doc.hidden; }
+    doc.dispatchEvent(new Event('visibilitychange'));
+  }
+  async function loadDemo() {
+    const loaded = new Promise(resolve => demo.addEventListener('load', resolve, { once: true }));
+    demo.src = '/?lang=' + lang;
+    await loaded;
+    click('#pd-continue');
+  }
+  async function interact() {
+    const prompt = find('#pd-interact');
+    const label = lang === 'id' ? '[E] Kerjakan revisi laptop' : '[E] Complete laptop revision';
+    for (let i = 0; i < 120 && (!prompt.checkVisibility() || prompt.textContent !== label); i++) await frame();
+    equal(prompt.textContent, label, 'laptop interaction at the saved position');
+    equal(prompt.checkVisibility(), true, 'visible laptop interaction');
+    prompt.click();
+  }
+  function pending(step) {
+    equal(find('.pd-task')?.checkVisibility(), true, 'laptop visible at step ' + step);
+    for (const button of demo.contentDocument.querySelectorAll('[data-step]')) {
+      const number = Number(button.dataset.step);
+      equal(button.disabled, number !== step, 'enabled step ' + number);
+      equal(button.textContent.startsWith('✓ '), number < step, 'completed step ' + number);
+    }
+    equal(demo.contentDocument.activeElement.dataset.step, String(step), 'focused laptop step');
+  }
+
+  window.runTest = async () => {
+    localStorage.setItem(key, JSON.stringify(seed));
+    await loadDemo();
+    await interact();
+    pending(1);
+    click('[data-step="1"]');
+    togglePause();
+    equal(demo.contentDocument.activeElement.id, 'pd-resume', 'pause focus');
+    const manual = saved();
+    equal(manual.pose, pose, 'starting position');
+    equal(manual.run.task, false, 'unfinished checkpoint');
+    equal(find('.pd-task')?.checkVisibility() ?? false, false, 'task hidden behind Pause');
+    togglePause();
+    pending(2);
+
+    keyboard('keydown', 'a', 'KeyA');
+    for (let i = 0; i < 4; i++) await frame();
+    keyboard('keyup', 'a', 'KeyA');
+    click('[data-step="2"]');
+    backgroundAndReturn();
+    equal(demo.contentDocument.activeElement.id, 'pd-resume', 'background pause focus');
+    const background = saved();
+    equal(background.run.activeSeconds > manual.run.activeSeconds, true, 'game frames elapsed during movement input');
+    equal(background.pose, pose, 'stationary at laptop after Resume');
+    equal(background.run.revisions, 0, 'unfinished steps earned no revision');
+    click('#pd-resume');
+    pending(3);
+    click('[data-step="3"]');
+    const complete = saved();
+    equal(complete.run.task, true, 'revision submitted');
+    equal(complete.run.revisions, 1, 'one completed revision');
+    equal(complete.run.caffeine, background.run.caffeine + 4, 'one caffeine reward');
+    equal(complete.run.firstLaptopSeconds, manual.run.firstLaptopSeconds, 'original laptop timestamp');
+    await interact();
+    equal(find('.pd-modal').hidden, true, 'completed laptop stayed closed on repeat interaction');
+    togglePause();
+    equal(saved().run.revisions, 1, 'repeat interaction revision count');
+    equal(saved().run.caffeine <= complete.run.caffeine, true, 'repeat interaction caffeine');
+
+    click('#pd-menu');
+    localStorage.setItem(key, JSON.stringify(seed));
+    click('#pd-continue');
+    await interact();
+    click('[data-step="1"]');
+    click('#pd-cancel-task');
+    await interact();
+    pending(1);
+    click('[data-step="1"]');
+    togglePause();
+    click('#pd-menu');
+    equal(saved().run.task, false, 'partial revision checkpoint after leaving for Home');
+    equal(saved().run.revisions, 0, 'no reward after leaving for Home');
+    click('#pd-continue');
+    await interact();
+    pending(1);
+    click('[data-step="1"]');
+    togglePause();
+    await loadDemo();
+    await interact();
+    pending(1);
+    click('#pd-cancel-task');
+    keyboard('keydown', 'a', 'KeyA');
+    for (let i = 0; i < 4; i++) await frame();
+    keyboard('keyup', 'a', 'KeyA');
+    togglePause();
+    equal(saved().pose.x !== pose.x, true, 'same movement input works back in the office');
+  };
+</script>

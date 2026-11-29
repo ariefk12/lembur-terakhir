@@ -1,0 +1,11 @@
+Lembur Terakhir — English localization
+
+The English script was drafted with the Indonesian-to-English OPUS-MT model
+packaged by Argos Translate and edited for this game. The game distributes
+the resulting text and uses it locally, including during offline play.
+
+Model credit: Jörg Tiedemann and Santhosh Thottingal (2020),
+“OPUS-MT — Building Open Translation Services for the World”, EAMT.
+https://aclanthology.org/2020.eamt-1.61/
+Model license: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/

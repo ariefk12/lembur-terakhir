@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<title>Shared investigation album</title>
+<button id="open-board" type="button">Open board fixture</button>
+<div id="ui-root"></div>
+<script type="module">
+  import { startLocalizedGame } from '../src/full-language';
+  import { InvestigationAlbumStore, ALBUM_KEY, ALBUM_BACKUP_KEY, ALBUM_IMAGE_PREFIX } from '../src/investigation-album';
+  import { InvestigationAlbumUI } from '../src/investigation-album-ui';
+  import { GameUI } from '../src/ui';
+
+  await new Promise(resolve => startLocalizedGame(resolve));
+  const store = new InvestigationAlbumStore(), game = new GameUI({});
+  const ui = new InvestigationAlbumUI(store, { onToast: message => game.showToast(message) });
+  document.getElementById('open-board').onclick = () => {
+    ui.open('shared-fixture-run');
+    document.querySelector('[data-album-tab="board"]').click();
+  };
+  const storage = localStorage;
+  const nativeGet = Storage.prototype.getItem, nativeSet = Storage.prototype.setItem;
+  const raw = key => nativeGet.call(storage, key);
+  function png(color) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 2;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 2, 2);
+    return canvas.toDataURL('image/png');
+  }
+  window.fixture = {
+    store, lock: ALBUM_KEY,
+    primary: () => JSON.parse(raw(ALBUM_KEY)),
+    indexes: () => [raw(ALBUM_KEY), raw(ALBUM_BACKUP_KEY)],
+    corruptPrimary() {
+      const previous = raw(ALBUM_KEY);
+      nativeSet.call(storage, ALBUM_BACKUP_KEY, previous);
+      nativeSet.call(storage, ALBUM_KEY, '{synthetic damaged index');
+      return previous;
+    },
+    image: id => raw(ALBUM_IMAGE_PREFIX + id),
+    block(method) {
+      Storage.prototype[method] = function (key, ...args) {
+        if (this === storage && key === ALBUM_KEY) throw new DOMException('Synthetic album index refusal', 'SecurityError');
+        return (method === 'getItem' ? nativeGet : nativeSet).call(this, key, ...args);
+      };
+    },
+    unblock() {
+      Storage.prototype.getItem = nativeGet;
+      Storage.prototype.setItem = nativeSet;
+    },
+    capture: color => store.savePhoto({ imageDataUrl: png(color), floor: 3, timestamp: '03:10', hasAnomaly: false },
+      { runId: 'shared-fixture-run', room: 'office' }),
+    replaceImage(id, color) {
+      const bytes = png(color);
+      nativeSet.call(storage, ALBUM_IMAGE_PREFIX + id, bytes);
+      return bytes;
+    },
+    interruptAdmission(color) {
+      const replacement = png(color);
+      Storage.prototype.setItem = function (key, value) {
+        if (this === storage && key === ALBUM_KEY) {
+          const before = fixture.primary()?.evidence ?? [];
+          const after = JSON.parse(value).evidence;
+          const admitting = after.find(e => e.kind === 'photo' && !e.imageRemoved
+            && before.some(previous => previous.id === e.id && previous.imageRemoved));
+          if (admitting) {
+            nativeSet.call(this, ALBUM_IMAGE_PREFIX + admitting.id, replacement);
+            throw new DOMException('Synthetic index refusal after peer image replacement', 'QuotaExceededError');
+          }
+        }
+        nativeSet.call(this, key, value);
+      };
+      return replacement;
+    },
+  };
+</script>

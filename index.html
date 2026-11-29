@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#05070a" />
+    <meta
+      name="description"
+      content="Game horor kantor Indonesia bergaya Exit 8 & cerita misteri shift malam. Selesaikan revisi, temukan anomali Pocong & Kuntilanak, dan cari jalan pulang. Mainkan gratis dalam Bahasa Indonesia atau English."
+    />
+    <link rel="canonical" href="https://lemburterakhir.id/" />
+    <link rel="alternate" hreflang="id" href="https://lemburterakhir.id/" />
+    <link rel="alternate" hreflang="en" href="https://lemburterakhir.id/?lang=en" />
+    <link rel="alternate" hreflang="x-default" href="https://lemburterakhir.id/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Lembur Terakhir" />
+    <meta property="og:title" content="Lembur Terakhir — Horor Shift Malam Kantor Indonesia" />
+    <meta
+      property="og:description"
+      content="Selesaikan revisi, deteksi anomali Pocong & Kuntilanak di gedung kantor, lalu cari jalan pulang. Coba demo gratis di browser!"
+    />
+    <meta property="og:image" content="https://lemburterakhir.id/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:url" content="https://lemburterakhir.id/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Lembur Terakhir — The Last Overtime" />
+    <meta
+      name="twitter:description"
+      content="Indonesian folklore office anomaly horror. Spot Pocong & Kuntilanak, survive overtime, and escape to the lobby."
+    />
+    <meta name="twitter:image" content="https://lemburterakhir.id/og-image.jpg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Lembur Terakhir",
+        "alternateName": "Lembur Terakhir: The Last Overtime",
+        "genre": ["Horror", "Psychological Horror", "Anomaly Hunting", "Indie"],
+        "inLanguage": ["id", "en"],
+        "operatingSystem": "Web Browser, Windows, macOS, Android",
+        "applicationCategory": "Game",
+        "url": "https://lemburterakhir.id/",
+        "image": "https://lemburterakhir.id/og-image.jpg"
+      }
+    </script>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" type="image/png" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <title>Lembur Terakhir — Horor Shift Malam Kantor Indonesia</title>
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="lt-boot" style="position:fixed;inset:0;z-index:9999;display:grid;place-content:center;gap:.8rem;text-align:center;background:#0c1915;color:#e1e6cf;font:16px/1.5 system-ui">
+      <span role="status">Menyiapkan kantor…</span>
+      <a hidden href="" style="color:#dfcf96;padding:.5rem">Muat ulang</a>
+      <noscript>Aktifkan JavaScript untuk memainkan Lembur Terakhir.</noscript>
+    </div>
+    <script>
+      (function () {
+        var selected = new URLSearchParams(location.search).get('lang');
+        if (selected !== 'en' && selected !== 'id') {
+          try { selected = localStorage.getItem('lt_language_preference_v1'); } catch (_) {}
+        }
+        if (selected === 'en') {
+          document.documentElement.lang = 'en';
+          document.querySelector('#lt-boot [role="status"]').textContent = 'Preparing the office…';
+          document.querySelector('#lt-boot a').textContent = 'Reload';
+        }
+      })();
+      setTimeout(function () {
+        var retry = document.querySelector('#lt-boot a');
+        if (retry) retry.hidden = false;
+      }, 12000);
+    </script>
+    <div id="game-container">
+      <canvas id="game-canvas"></canvas>
+      <div id="vhs-overlay"></div>
+      <div id="uv-vignette"></div>
+      <div id="sanity-vignette"></div>
+      <div id="camera-flash-overlay"></div>
+      <div id="ui-root"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

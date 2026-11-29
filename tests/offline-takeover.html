@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<title>Offline chapter worker takeover</title>
+<section id="home"></section><section id="pause"></section>
+<script type="module">
+  import { createScopedStorage } from '../src/game-storage';
+  Object.defineProperty(window, 'localStorage', { value: createScopedStorage(() => sessionStorage, crypto.randomUUID() + ':') });
+  const container = new EventTarget();
+  Object.defineProperty(navigator, 'serviceWorker', { value: container });
+  function equal(actual, expected, label) {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) throw Error(label + ': expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
+  }
+  function worker() {
+    return { calls: [], postMessage(message, [port]) {
+      equal([message.type, message.entry], ['OFFLINE_CHAPTERS', document.querySelector('script[type=module][src]').src], 'cache request envelope');
+      this.calls.push({ action: message.action, id: message.id, port });
+    } };
+  }
+  function takeover(worker) {
+    container.controller = worker;
+    container.dispatchEvent(new Event('controllerchange'));
+  }
+  function changed(source) {
+    const event = new MessageEvent('message', { data: { type: 'OFFLINE_CHAPTERS_CHANGED' } });
+    Object.defineProperty(event, 'source', { value: source });
+    container.dispatchEvent(event);
+  }
+  const frame = () => new Promise(requestAnimationFrame);
+  async function send(call, data) {
+    call.port.postMessage(data);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await frame();
+  }
+  const packs = (bytes, ready = false) => ({ chapters: [
+    { id: 'bus', ready, bytes, downloadedBytes: ready ? bytes : 0, missingBytes: ready ? 0 : bytes, removableBytes: ready ? bytes : 0 },
+  ] });
+  function request(worker, action, id) {
+    const call = worker.calls.at(-1);
+    equal([call?.action, call?.id], [action, id], 'request from active worker');
+    return call;
+  }
+  window.runTest = async () => {
+    equal([import.meta.env.PROD, import.meta.env.MODE], [true, 'production'], 'production UI');
+    const { startLocalizedGame } = await import('../src/full-language');
+    const { OfflineChaptersUI } = await import('../src/offline-chapters');
+    await new Promise(resolve => startLocalizedGame(resolve));
+    const lang = new URLSearchParams(location.search).get('lang'), en = lang === 'en';
+    equal(document.documentElement.lang, lang, 'language');
+    let installs = 0;
+    const ui = new OfflineChaptersUI(() => { installs++; ui.preparing(); });
+    const home = document.querySelector('#home'), pause = document.querySelector('#pause');
+    ui.attach(home); ui.attach(pause);
+    const find = selector => home.querySelector(selector);
+    const refresh = '[data-offline-refresh]', download = '[data-offline-download="bus"]', remove = '[data-offline-remove="bus"]';
+    const report = () => find('[data-offline-report]').textContent;
+    function click(selector, host = home) {
+      const button = host.querySelector(selector);
+      equal(!!button && button.checkVisibility() && !button.disabled, true, 'available control ' + selector);
+      button.click();
+    }
+    async function toggle(host) {
+      const details = host.querySelector('details');
+      const done = new Promise(resolve => details.addEventListener('toggle', resolve, { once: true }));
+      details.querySelector('summary').click(); await done;
+    }
+    function progress(value, total) {
+      for (const host of [home, pause]) {
+        const meter = host.querySelector('progress');
+        equal([meter.hidden, meter.value, meter.max, host.querySelector(refresh).disabled], [false, value, total, true], 'live progress and lock');
+      }
+    }
+    function state() {
+      return [home.innerHTML, pause.innerHTML];
+    }
+    await toggle(home);
+    ui.unavailable(); await frame();
+    equal(find(refresh).textContent, en ? 'Try again' : 'Coba lagi', 'localized install retry');
+    click(refresh);
+    equal([installs, find(refresh).disabled], [1, true], 'preparing after install retry');
+    let active = worker();
+    takeover(active);
+    await send(request(active, 'status'), packs(100));
+    equal(find('summary').textContent, en ? 'Manage offline chapters' : 'Kelola bab offline', 'localized disclosure');
+    equal(find(download).textContent, en ? 'Download' : 'Unduh', 'localized download button');
+
+    for (const staleSucceeds of [true, false]) {
+      const previous = active;
+      click(download);
+      const oldDownload = request(previous, 'download', 'bus');
+      await send(oldDownload, { progress: true, loaded: 5, total: 100 });
+      progress(5, 100);
+      changed(previous); // A committed-cache notification is queued behind this download.
+      active = worker();
+      takeover(active);
+      equal(active.calls.map(c => c.action), ['status'], 'open disclosure queries replacement immediately while old download is held');
+      equal([!!find('[data-pack]'), find(refresh).disabled], [false, false], 'discarded old inventory and busy state');
+      await frame();
+      equal(report(), en ? 'Checking saved chapters…' : 'Memeriksa bab tersimpan…', 'takeover feedback');
+      await send(request(active, 'status'), packs(640));
+      click(download);
+      const live = request(active, 'download', 'bus');
+      await send(live, { progress: true, loaded: 32, total: 640 });
+      progress(32, 640);
+      const before = state();
+      takeover(active); // Reannouncing the same controller must preserve its action.
+      await send(oldDownload, { progress: true, loaded: 96, total: 100 });
+      equal(state(), before, 'late old progress leaves both panels intact');
+      await send(oldDownload, staleSucceeds ? packs(100, true) : { error: 'OLD-SYNTHETIC' });
+      equal(state(), before, 'old terminal reply and cleanup leave current action locked');
+      equal(active.calls.length, 2, 'old cleanup does not start a status read');
+      changed(previous);
+      await send(live, packs(640, true));
+      equal(active.calls.length, 2, 'old broadcast does not queue a refresh on the new controller');
+      equal([find(download).hidden, find(remove).hidden, find(refresh).disabled], [true, false, false], 'current success unlocks removal');
+      click(remove);
+      await send(request(active, 'remove', 'bus'), packs(640));
+      equal([find(download).hidden, find(remove).hidden], [false, true], 'current removal committed');
+    }
+
+    click(download);
+    await send(request(active, 'download', 'bus'), { error: 'Penyimpanan penuh. Hapus unduhan bab lain lalu coba lagi.' });
+    await send(request(active, 'status'), packs(640));
+    equal(report(), en ? 'Storage is full. Remove another chapter download and try again.' :
+      'Penyimpanan penuh. Hapus unduhan bab lain lalu coba lagi.', 'current failure retained with retry');
+    click(download);
+    const retry = request(active, 'download', 'bus');
+    await toggle(home); await toggle(pause); // Both Settings disclosures share the current operation.
+    await send(retry, { progress: true, loaded: 55, total: 640 });
+    progress(55, 640);
+    await send(retry, packs(640, true));
+    await send(request(active, 'status'), packs(640, true));
+    equal([pause.querySelector(remove).disabled, pause.querySelector(remove).hidden], [false, false], 'successful retry remains available in Pause');
+    equal(report().endsWith(en ? 'ready to play offline.' : 'siap dimainkan offline.'), true, 'localized retry success');
+
+    // A later status read can finish while the follow-up to an earlier action is still pending.
+    click(remove, pause);
+    changed(active);
+    await send(request(active, 'remove', 'bus'), packs(640));
+    const followUp = request(active, 'status');
+    changed(active);
+    const newer = request(active, 'status');
+    equal(newer !== followUp, true, 'fresh inventory requested');
+    await send(newer, packs(800));
+    click(download, pause);
+    const latest = request(active, 'download', 'bus');
+    await send(latest, { progress: true, loaded: 40, total: 800 });
+    const downloading = state();
+    await send(followUp, { error: 'OBSOLETE-INVENTORY' });
+    equal(state(), downloading, 'old post-operation status cannot restore its message over a newer action');
+    await send(latest, packs(800, true));
+    await toggle(pause);
+    const final = worker(); takeover(final);
+    equal(final.calls.length, 0, 'closed disclosures defer status');
+    await toggle(home);
+    await send(request(final, 'status'), packs(710));
+    click(refresh);
+    await send(request(final, 'status'), packs(720));
+    equal(find('[data-pack-status]').textContent.endsWith('720 B'), true, 'refresh reads the current inventory');
+    click(refresh);
+    const pending = request(final, 'status'), replacement = worker();
+    takeover(replacement);
+    await send(request(replacement, 'status'), packs(730));
+    const inventory = state();
+    await send(pending, packs(900, true));
+    equal(state(), inventory, 'retired worker status cannot replace current inventory');
+  };
+</script>
+</html>

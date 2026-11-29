@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<title>Replay challenge link copying</title>
+<button id="opener">Ulang Bab &amp; Tantangan</button>
+<div id="ui-root"></div>
+<script type="module">
+  import { createScopedStorage } from '../src/game-storage';
+  const storage = createScopedStorage(() => sessionStorage, crypto.randomUUID() + ':');
+  Object.defineProperty(window, 'localStorage', { value: storage });
+  window.prepareReplay = async () => {
+    const { startLocalizedGame } = await import('../src/full-language');
+    const { ReplayChallengesUI } = await import('../src/replay-challenges-ui');
+    const { ReplayChallengeStore, makeReplayConfig, replayShareUrl, decodeReplayConfig } = await import('../src/replay-challenges');
+    const { SaveSlotStore } = await import('../src/save-slots');
+    const { checkpoint, profile } = await import('./checkpoint-fixture.js');
+    await new Promise(resolve => startLocalizedGame(resolve));
+    storage.setItem('lembur_terakhir_player_profile_v3', JSON.stringify(profile));
+    const slots = new SaveSlotStore(storage);
+    if (!slots.write(checkpoint(100)) || !slots.write(checkpoint(200))) throw Error('Cannot seed saved replay progress');
+    const requests = [], started = [];
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      writeText: url => new Promise((resolve, reject) => requests.push({ url, resolve, reject })),
+    } });
+    const ui = new ReplayChallengesUI(new ReplayChallengeStore(storage), { onStart: config => started.push(config.seed) });
+    document.querySelector('#opener').onclick = () => ui.open(makeReplayConfig('office', 'OLD-SYNTHETIC'));
+    window.fixture = {
+      requests, started, decodeReplayConfig,
+      progress: () => Object.fromEntries(Array.from({ length: storage.length }, (_, i) => storage.key(i)).sort()
+        .map(key => [key, storage.getItem(key)])),
+      url: (seed, difficulty = 'story', chapter = 'office', mods = []) => replayShareUrl(makeReplayConfig(chapter, seed, difficulty, mods)),
+    };
+  };
+</script>
+</html>

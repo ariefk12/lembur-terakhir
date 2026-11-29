@@ -1,0 +1,39 @@
+#ice84-dialog {
+  position: fixed; inset: 0; margin: auto; box-sizing: border-box; width: min(93vw, 31rem);
+  max-height: 86dvh; overflow-y: auto; overscroll-behavior: contain; padding: .8rem 1rem;
+  color: #dcf1f5; background: #182b36; border: 1px solid #99b9c5; border-radius: .55rem;
+  font: 500 .95rem/1.45 system-ui,sans-serif; touch-action: pan-y;
+}
+#ice84-dialog::backdrop { background: #101c29a9; }
+#ice84-dialog h2 { margin: .1rem 0 .5rem; font-size: 1.13rem; }
+#ice84-dialog canvas { display: block; width: 100%; height: auto; border-radius: .3rem; }
+#ice84-dialog p { margin: .48rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#ice84-dialog canvas[hidden], #ice84-dialog p:empty, #ice84-hud .ice-danger:empty, #ice84-hud[hidden], #ice84-hud [hidden] { display: none; }
+#ice84-dialog .ice-cue { color: #fbe2ac; }
+#ice84-dialog .ice-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin: .55rem 0; }
+#ice84-dialog button, #ice84-hud button {
+  color: #edfafc; background: #284653; border: 1px solid #9bbac6; border-radius: .32rem;
+  padding: .35rem .55rem; min-height: 2.5rem; font: inherit; touch-action: manipulation; cursor: pointer;
+}
+#ice84-dialog button:focus-visible, #ice84-hud button:focus-visible { outline: 2px solid #ffe0a3; outline-offset: 1px; }
+#ice84-hud {
+  position: fixed; top: max(3.65rem,calc(env(safe-area-inset-top) + 3.1rem)); left: max(.38rem,env(safe-area-inset-left));
+  z-index: 62; display: flex; flex-direction: column; align-items: flex-start; gap: .16rem;
+  max-width: min(93vw,35rem); font: 600 .73rem/1.2 system-ui,sans-serif; pointer-events: none;
+}
+#ice84-hud div { display: flex; align-items: center; min-width: 0; gap: .2rem; }
+#ice84-hud button { pointer-events: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ice84-hud .ice-goal, #ice84-hud .ice-danger {
+  color: #eef9fc; background: #152f3cc4; border-radius: .25rem; padding: .34rem .42rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#ice84-hud .ice-goal { max-width: min(43vw,16rem); }
+#ice84-hud .ice-danger { color: #fed794; }
+#ice84-hud [data-ice-act=read] { background: #284653b8; }
+#ice84-hud [data-ice-act=near] { max-width: min(43vw,17rem); }
+body.ice84-walking #lt-focus-objective-peek { visibility: hidden !important; }
+@media (max-height:480px) {
+  #ice84-dialog { max-height: 93dvh; }
+  #ice84-dialog canvas { width: min(100%,60dvh); margin: auto; }
+  #ice84-hud { top: 2.8rem; }
+}

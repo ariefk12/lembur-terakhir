@@ -1,0 +1,17 @@
+.exhibit74-dialog{box-sizing:border-box;width:min(94vw,36rem);max-height:86dvh;overflow:auto;background:#182c29;color:#f4e9ce;border:1px solid #ba9d62;border-radius:8px;padding:clamp(12px,3vw,22px);font:15px/1.45 system-ui,sans-serif}
+.exhibit74-dialog::backdrop{background:#09131075}.exhibit74-dialog h2,.exhibit74-dialog p{margin:0 0 .55rem}
+.exhibit74-dialog canvas{display:block;width:100%;height:auto;border:1px solid #607e70;box-sizing:border-box;touch-action:none}
+.exhibit74-dialog button,.exhibit74-hud button{color:#fff2d2;background:#27473e;border:1px solid #839b82;border-radius:5px;min-height:42px;padding:.4rem .65rem;font:inherit;cursor:pointer}
+.exhibit74-dialog button:focus-visible,.exhibit74-hud button:focus-visible{outline:3px solid #ffcf77}
+.exhibit74-actions{display:flex;flex-wrap:wrap;gap:.35rem;margin:.6rem 0}.exhibit74-actions button[aria-pressed=true]{background:#785827}
+.exhibit74-feedback{color:#ffe2a0}.exhibit74-dialog>button:last-child{background:#1c3631}
+.exhibit74-hud{position:fixed;left:max(.5rem,env(safe-area-inset-left));bottom:calc(env(safe-area-inset-bottom) + 9rem);max-width:min(58vw,20rem);z-index:65;pointer-events:auto;background:#172b27dc;color:#fff2cf;border-radius:5px;padding:3px;font:12px/1.4 system-ui,sans-serif}
+.exhibit74-hud button{min-height:32px;font-size:12px;text-align:left}.exhibit74-hud p{margin:.3rem}
+@media(max-height:480px){.exhibit74-dialog{max-height:95dvh}.exhibit74-dialog canvas{width:min(100%,62vh)}.exhibit74-hud{bottom:28vh}}
+
+.exhibit74-hud:not(.is-by-rack){top:calc(env(safe-area-inset-top) + 4.5rem);bottom:auto}
+body.is-exhibit74-hud #lt-focus-objective-peek{display:none!important}
+@media(min-width:850px){.exhibit74-dialog{margin:auto 3vw 5vh auto;max-width:30rem}}
+
+#daycare75-signal{position:fixed;left:max(.6rem,env(safe-area-inset-left));top:calc(env(safe-area-inset-top) + 5.6rem);max-width:53vw;z-index:66;min-height:44px;padding:.35rem .7rem;border:1px solid #d3b87b;border-radius:7px;background:#192d28de;color:#fff1cc;font:600 13px/1.35 system-ui,sans-serif;cursor:pointer}
+#daycare75-signal[hidden]{display:none}.daycare75-diagram{background:#354a44;color:#ffe0a0;font:bold 1.5rem/1.6 monospace;text-align:center;padding:.45rem}.exhibit74-dialog#daycare75-dialog button{min-height:44px}

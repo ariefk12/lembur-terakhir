@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Investigation board note submission</title>
+<div id="ui-root"></div>
+<script type="module">
+  import { createScopedStorage } from '../src/game-storage';
+  const storage = createScopedStorage(() => sessionStorage, crypto.randomUUID() + ':');
+  Object.defineProperty(window, 'localStorage', { value: storage });
+
+  function equal(actual, expected, label) {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) throw Error(label + ': expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
+  }
+  window.runTest = async () => {
+    const { startLocalizedGame } = await import('../src/full-language');
+    const { InvestigationAlbumUI } = await import('../src/investigation-album-ui');
+    const { InvestigationAlbumStore, ALBUM_KEY, ALBUM_LIMITS } = await import('../src/investigation-album');
+    const { GameUI } = await import('../src/ui');
+    await new Promise(resolve => startLocalizedGame(resolve));
+    const lang = new URLSearchParams(location.search).get('lang');
+    equal(document.documentElement.lang, lang, 'board language');
+    const en = lang === 'en';
+    const failure = en ? 'Album could not be saved. The mission progress remains separate from the picture.' :
+      'Album belum dapat disimpan. Progres misi tetap terpisah dari gambar.';
+    const success = en ? 'Note pinned to board.' : 'Catatan disematkan ke papan.';
+    const blank = en ? 'Fill in the notes first.' : 'Isi catatan terlebih dahulu.';
+    const store = new InvestigationAlbumStore(storage), gameUI = new GameUI({});
+    const run = 'synthetic-board';
+    equal(store.upsertClue({ id: 'clock', runId: run, title: 'Jam', body: '07:00' }), true, 'seed unrelated clue');
+    const originalClue = store.snapshot().evidence[0];
+    equal(store.upsertClue({ id: 'log', runId: run, title: 'Log', body: '07:05' }), true, 'seed second endpoint');
+    const ui = new InvestigationAlbumUI(store, { onToast: message => gameUI.showToast(message) });
+    ui.open(run);
+    const find = selector => document.querySelector(selector);
+    find('[data-album-tab="board"]').click();
+    const title = () => find('[data-album-note-title]'), body = () => find('[data-album-note-text]');
+    const fields = () => [title().value, body().value];
+    const notes = () => new InvestigationAlbumStore(storage).snapshot().evidence.filter(e => e.kind === 'note');
+    const frame = () => new Promise(requestAnimationFrame);
+    async function submit() {
+      gameUI.clearNotices(); // Observe just this submission in the real toast queue.
+      find('[data-album-add-note]').click();
+      await frame();
+      return find('.lt-toast-banner.is-visible')?.textContent;
+    }
+
+    const draft = ['  Memo <B>  ', '  Pintu barat\nBerkas & saksi.  '];
+    equal([title().checkVisibility(), body().checkVisibility()], [true, true], 'both fields visible on the board');
+    [title().value, body().value] = draft;
+    find('[data-album-link-label]').value = 'Fictional sighting';
+    find('[data-album-connect]').click();
+    equal(new InvestigationAlbumStore(storage).snapshot().connections.map(c => c.label), ['Fictional sighting'], 'relationship saved independently');
+    equal(fields(), draft, 'adding a relationship keeps exact note title and body');
+    find('[data-album-unlink]').click();
+    equal(new InvestigationAlbumStore(storage).snapshot().connections.length, 0, 'relationship removed');
+    equal(fields(), draft, 'removing a relationship keeps the unfinished note');
+    find('[data-album-filter]').click();
+    equal(fields(), draft, 'filter keeps note');
+    find('[data-album-view]').click();
+    equal(!!body()?.checkVisibility(), false, 'new-note editor hidden while reading evidence');
+    find('[data-album-back]').click();
+    equal(fields(), draft, 'reading evidence and returning keeps note');
+    find('[data-album-tab="album"]').click();
+    equal(!!body()?.checkVisibility(), false, 'new-note editor hidden on Album');
+    find('[data-album-tab="board"]').click();
+    body().focus();
+    body().setSelectionRange(2, 7);
+    ui.refresh();
+    equal(fields(), draft, 'switching tabs and refreshing within the open album keeps note');
+    equal([document.activeElement === body(), body().selectionStart, body().selectionEnd], [true, 2, 7], 'refresh preserves the active editor and selection');
+    equal(notes().length, 0, 'board actions never submit the note');
+
+    let blocked = true, attempts = 0;
+    const write = storage.setItem;
+    storage.setItem = (key, value) => {
+      if (key === ALBUM_KEY) {
+        attempts++;
+        if (blocked) throw new DOMException('Synthetic write failure', 'QuotaExceededError');
+      }
+      write(key, value);
+    };
+    equal(await submit(), failure, 'storage failure toast');
+    equal([attempts, notes().length, store.list().filter(e => e.kind === 'note').length], [1, 0, 0], 'failed write stored no note');
+    equal(fields(), draft, 'failed submission keeps exact title and body');
+    equal(find('[data-album-note-error]').innerText, failure, 'storage failure displayed at the form');
+
+    blocked = false;
+    find('[data-album-filter]').click();
+    equal(fields(), draft, 'failed note can be retried after another board action');
+    equal(await submit(), success, 'retry toast');
+    const saved = notes();
+    equal(saved.map(e => [e.title, e.note, e.runId, e.pinned]), [[draft[0].trim(), draft[1].trim(), run, true]], 'retry saved exactly one pinned note');
+    equal(fields(), ['', ''], 'successful retry resets the form');
+    equal(find('[data-album-evidence="' + saved[0].id + '"] p').textContent, draft[1].trim(), 'saved note on the board');
+    equal([...document.querySelectorAll('.lt21-album-warning')].some(el => el.checkVisibility()), false, 'successful retry clears the failed-write warning');
+
+    ui.refresh();
+    equal(await submit(), blank, 'a refresh after success cannot resubmit the old note');
+    title().value = 'Keep my title';
+    body().value = '  \n ';
+    equal(await submit(), blank, 'whitespace-only validation');
+    equal(fields(), ['Keep my title', '  \n '], 'validation keeps draft');
+    equal(find('[data-album-note-error]').innerText, blank, 'validation displayed at the form');
+    equal([attempts, notes().length], [2, 1], 'blank submissions do not write');
+
+    title().value = '';
+    body().value = 'A second observation';
+    equal(await submit(), success, 'normal save without a title');
+    equal(fields(), ['', ''], 'normal save resets the form');
+    equal(notes().map(e => e.defaultTitle === true), [false, true], 'optional title uses the default');
+    equal(find('[data-album-evidence="' + notes()[1].id + '"] b').textContent,
+      '● ' + (en ? 'Investigation notes' : 'Catatan penyelidikan'), 'localized default title on the board');
+    equal(store.snapshot().evidence.find(e => e.kind === 'clue'), originalClue, 'existing clue preserved');
+
+    title().value = 'Private draft from the first run';
+    body().value = 'Never submitted';
+    find('[data-album-close]').click();
+    ui.open('synthetic-other-run');
+    find('[data-album-tab="board"]').click();
+    equal(fields(), ['', ''], 'a new run opens with a blank note');
+    equal(notes().map(e => e.runId), [run, run], 'closing discarded the draft without writing');
+    find('[data-album-close]').click();
+    const full = store.snapshot();
+    while (full.evidence.length < ALBUM_LIMITS.entries) {
+      full.evidence.push({ ...originalClue, id: 'synthetic-clue-' + full.evidence.length });
+    }
+    write(ALBUM_KEY, JSON.stringify(full));
+    ui.open(run);
+    find('[data-album-tab="board"]').click();
+    equal(fields(), ['', ''], 'closing and reopening the original run starts fresh');
+    [title().value, body().value] = draft;
+    const limit = await submit();
+    equal(limit.startsWith(en ? 'album record limit reached.' : 'Batas catatan album tercapai.'), true, 'capacity feedback');
+    equal(fields(), draft, 'full album keeps draft');
+    equal([attempts, notes().length], [3, 2], 'capacity rejection does not write or replace evidence');
+  };
+</script>
+</html>

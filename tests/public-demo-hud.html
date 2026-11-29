@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Standalone demo status HUD mutations</title>
+<iframe id="demo" title="Standalone demo" width="640" height="480"></iframe>
+<script type="module">
+  const lang = new URLSearchParams(location.search).get('lang');
+  const id = lang === 'id';
+  const key = 'lt_public_demo_checkpoint_v1';
+  const demo = document.querySelector('#demo');
+  const find = selector => demo.contentDocument.querySelector(selector);
+  const click = selector => find(selector).click();
+  const fields = ['floor', 'objective', 'sanity', 'coffee'];
+  const revision = id ? 'Normal: laptop → lift. Anomali: pintu darurat.' : 'Normal: laptop → elevator. Anomaly: emergency exit.';
+  const inspection = id ? 'Amati kantor. Pilih lift atau pintu darurat.' : 'Check the office. Choose the elevator or emergency exit.';
+
+  function equal(actual, expected, label) {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      throw Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    }
+  }
+  function expectHUD(floor, objective, sanity, caffeine) {
+    equal(fields.map(name => find('#pd-' + name).textContent), [
+      (id ? 'Lantai ' : 'Floor ') + floor, objective,
+      (id ? 'Kewarasan ' : 'Sanity ') + sanity + '%', (id ? 'Kafein ' : 'Caffeine ') + caffeine + '%',
+    ], 'displayed status');
+  }
+  function checkpoint(floor, task, sanity, caffeine, pose) {
+    localStorage.setItem(key, JSON.stringify({
+      schema: 1, protocol: 'public-demo-1', savedAt: '2026-01-01T00:00:00.000Z', pose,
+      run: { floor, task, sanity, caffeine, coffee: false, cat: false, activeSeconds: 40,
+        decisions: [], revisions: 1, firstLaptopSeconds: 12 },
+    }));
+  }
+  function mutationCounter(field) {
+    let delivered = 0;
+    const observer = new MutationObserver(records => { delivered += records.length; });
+    observer.observe(field, { childList: true, characterData: true, subtree: true });
+    return () => {
+      const count = delivered + observer.takeRecords().length;
+      delivered = 0;
+      return count;
+    };
+  }
+
+  window.runTest = async () => {
+    checkpoint(3, false, 77.4, 64.8, { x: 2, z: -4, yaw: Math.PI });
+    const loaded = new Promise(resolve => demo.addEventListener('load', resolve, { once: true }));
+    demo.src = '/?lang=' + lang;
+    await loaded;
+    const game = demo.contentWindow;
+    let now = game.performance.now();
+    Object.defineProperty(game.performance, 'now', { configurable: true, value: () => now });
+    async function frames(count = 1) {
+      for (let i = 0; i < count; i++) {
+        now += 50;
+        await new Promise(resolve => game.requestAnimationFrame(resolve));
+      }
+    }
+    const counters = fields.map(name => mutationCounter(find('#pd-' + name)));
+    const mutations = () => counters.map(count => count());
+    try {
+      await frames(); // Synchronize the demo clock on Home.
+      click('#pd-continue');
+      expectHUD(3, revision, 78, 65);
+      equal(mutations(), [1, 1, 1, 1], 'first checkpoint initializes all fields');
+      await frames(24);
+      expectHUD(3, revision, 78, 65);
+      const stable = mutations();
+      equal(stable, [0, 0, 0, 0], 'mutations across 24 frames with unchanged labels');
+
+      click('#pd-interact'); // Laptop in front of the saved position.
+      for (const step of [1, 2, 3]) click(`[data-step="${step}"]`);
+      await frames();
+      expectHUD(3, inspection, 78, 69);
+      equal(mutations(), [0, 1, 0, 1], 'revision changes only the objective and caffeine');
+
+      click('#pd-pause');
+      click('#pd-menu');
+      checkpoint(5, true, 54.05, 0.015, { x: 0, z: -7.5, yaw: 0 });
+      click('#pd-continue');
+      expectHUD(5, inspection, 55, 1);
+      equal(mutations(), [1, 0, 1, 1], 'replacement checkpoint updates the changed fields');
+      await frames(); // Caffeine falls within the same displayed percent.
+      expectHUD(5, inspection, 55, 1);
+      equal(mutations(), [0, 0, 0, 0], 'fractional changes below a display threshold');
+      await frames(); // Caffeine reaches zero.
+      expectHUD(5, inspection, 55, 0);
+      equal(mutations(), [0, 0, 0, 1], 'caffeine reaches zero on this frame');
+      await frames(); // Sanity crosses 54 on the following frame.
+      expectHUD(5, inspection, 54, 0);
+      equal(mutations(), [0, 0, 1, 0], 'sanity crosses its threshold on this frame');
+
+      click('#pd-interact'); // Take the elevator on the normal floor.
+      for (let i = 0; i < 30 && JSON.parse(localStorage.getItem(key)).run.floor === 5; i++) await frames();
+      equal(JSON.parse(localStorage.getItem(key)).run.floor, 4, 'arrived on the next floor');
+      expectHUD(4, revision, 54, 0);
+      equal(mutations(), [1, 1, 0, 0], 'new floor and objective render once at arrival');
+      return `24 active frames (50 ms each), floor/objective/sanity/caffeine mutations: ${stable.join('/')} (${stable.reduce((a, b) => a + b, 0)} total).`;
+    } finally {
+      delete game.performance.now;
+    }
+  };
+</script>

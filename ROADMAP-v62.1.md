@@ -1,0 +1,28 @@
+# Rilis v62.1 · Lampu di Balik Kabut
+
+Tambahan untuk bab *Ketukan di Bawah Dermaga*. Tiga perbaikan pertama menyasar perjalanan yang sudah bisa dimainkan. Empat fitur berikutnya membentuk kasus sampingan yang dibuka setelah pemain mengesahkan laporan 13.15. [Isi rilis v62](ROADMAP-v62.md)
+
+## Perbaikan dermaga
+
+| Urutan | Yang dialami pemain | Cara menguji |
+| --- | --- | --- |
+| 1 | **Merapat dengan melihat cincin.** Beri takik putih pada cincin perahu dan tiang. Saat keduanya segaris, munculkan aksi “Tambatkan”. Sesudah tali terikat, tombol yang sama berubah menjadi “Turun”. Kontrol arah dan berhenti tetap terjangkau. Di layar kecil, versi sekarang menampilkan lima tombol sekaligus. [Tampilan di perahu](artifacts/v62/public-juru.jpg) | Pada layar selebar 320 piksel dengan suara mati, berhenti sebelum takik, lanjutkan hingga sejajar, tambatkan dan turun di kedua tepi. Periksa juga dengan keyboard. |
+| 2 | **Berikan jalan kembali kalau haluan terlewat.** Jika pemain sudah turun di timur sebelum memeriksa P-03, penanda pertama mengarah ke tempat naik perahu di timur. Begitu naik, tujuan berubah menjadi “Bawa P-03 ke pos barat”, lalu ke rusuk karet yang harus diperiksa. Saat ini tujuan langsung menunjuk haluan di barat. [Urutan tujuan dermaga](src/dock-case.ts) | Lewati pemeriksaan haluan, turun di timur, simpan, lalu muat ulang. Ikuti penanda sampai bisa memeriksa haluan dan meneruskan laporan yang sama. |
+| 3 | **Putar sketsa sambil melihat goresannya.** Tempatkan tombol putar dan sakelar “Foto saja / Dengan sketsa” tepat di bawah gambar. Beri opsi memperbesar gambar dan ringkas dokumen pendukung di bawahnya. Pada tangkapan layar HP, pemain yang menggulir sampai tombol putar sudah kehilangan gambar dari pandangan. [Meja laporan di HP](artifacts/v62/public-sketsa.jpg) | Dengan teks besar, putar sketsa empat kali dan bandingkan celah pada garis kanan. Gambar dan kontrol putar terlihat bersama. Membuka buku jaga lalu kembali mempertahankan sudut terakhir. |
+
+## Kasus sampingan di pos sinyal
+
+| Urutan | Fitur baru | Cara menguji |
+| --- | --- | --- |
+| 4 | **Titian menuju Pos Sinyal.** Sesudah laporan 13.15, buka pintu samping rumah jaga. Susuri titian ke lentera dan dua pelataran pengamatan dengan pelat timbul “Barat” dan “Timur”. Dari satu pelataran pemain dapat melihat jendela bercelah pada kap lentera. Dari pelataran lain hanya punggung sengnya yang terlihat. | Masuk dari simpanan lama yang sudah menyelesaikan dermaga. Jalan kaki ke kedua pelataran dan kembali ke rumah jaga. |
+| 5 | **Percobaan kap lentera.** Putar kap di antara dua takik, buka penutupnya, lalu berjalanlah ke tiap pelataran untuk melihat dari mana nyala terlihat. Buku lapangan menyimpan hasil yang benar-benar diamati pemain, termasuk pelataran yang gelap. Gunakan bentuk celah terang dan keterangan singkat agar percobaan bisa diselesaikan saat suara mati. | Balik posisi kap dan pastikan pelataran yang melihat celah terang ikut bertukar. Muat ulang di tengah percobaan dan lanjutkan pengamatan yang tersisa. |
+| 6 | **Penampakan Penjaga Suar.** Setelah pemain pertama kali melihat celah terang dari pelataran, ia dapat kembali dan menutup lentera. Cahaya di air padam, tetapi pantulan tangan berjas hujan masih mengangkat lentera. Saat pemain mengikuti pantulan itu, sosoknya terlihat di pagar seberang. Buka dan tutup kembali penutup untuk mengulang. | Lewatkan kemunculan pertama, lalu picu ulang dengan suara mati dan efek rendah. Sosok dapat ditemukan tanpa kilatan atau kamera yang bergerak sendiri. |
+| 7 | **Lampiran 13.15 tentang garis pandang.** Foto perawatan pukul 23.22 memperlihatkan penunjuk kap pada takik segitiga dan penutup terbuka. Cocokkan takik dengan percobaan dan tandai pelataran yang menghadap celah saat itu. Lampiran di Tas menyertakan foto dan pengamatan pendukung. Pertanyaan tentang siapa yang berjaga malam itu tetap terbuka. | Coba jawaban terbalik, baca ulang foto, lalu perbaiki. Lampiran baru bisa disahkan setelah pengamatan terang dan gelap pada takik yang sesuai. Laporan benturan tetap dapat dibaca sendiri. |
+
+## Pengujian rilis
+
+- Di layar sentuh selebar 320 piksel dan dengan keyboard, pemain yang melewatkan haluan dapat naik kembali di timur, merapat di barat dan mengesahkan laporan di rumah jaga. Putaran sketsa, tombol perbesar, perbandingan dengan foto dan jalan pulang diperiksa melalui kontrol game. [Perjalanan layar sentuh](artifacts/v62.1/dock-mobile-journey.json) · [Perjalanan keyboard](artifacts/v62.1/dock-keys-journey.json) · [Tampilan sketsa](artifacts/v62.1/dock-mobile-sketsa.jpg)
+- Dari simpanan v62 dengan laporan 13.15, pemain memasuki pintu samping, mengamati dua takik, mengulang penampakan, menyimpan percobaan parsial dan memperbaiki pilihan pelataran. [Percobaan sentuh](artifacts/v62.1/final-mobile-journey.json) · [Percobaan keyboard](artifacts/v62.1/keyboard-journey.json) · [Pantulan](artifacts/v62.1/final-mobile-pantulan.jpg) · [Penjaga Suar](artifacts/v62.1/final-mobile-penjaga.jpg)
+- Pembaruan cache dari v62.0.0 mempertahankan simpanan yang sama pada pukul 13.15. Setelah bab diunduh, game bisa dimuat kembali dan dilanjutkan dalam keadaan offline. [Uji pembaruan offline](artifacts/v62.1/offline.json)
+- Di link publik, halaman utama dan 22 berkas cocok dengan build v62.1.0. WebKit membuka bab dan menandai tangga melalui Tas. [Verifikasi berkas](artifacts/v62.1/public-assets.json) · [Uji WebKit](artifacts/v62.1/public-webkit-start.json) · [Publikasi](artifacts/v62.1/deployment.json)
+- Pada web publik, simpanan v62 berhasil dibuka, percobaan dilanjutkan setelah muat ulang dan lampiran disahkan. Laporan benturan, foto dan lampiran bisa dibaca terpisah di Tas. [Perjalanan publik](artifacts/v62.1/public-journey.json)

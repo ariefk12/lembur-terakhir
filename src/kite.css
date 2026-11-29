@@ -1,0 +1,16 @@
+#kite81-dialog,#kite81-flight{font:550 14px/1.45 system-ui;color:#fff1ce;background:#233e47f5;border:1px solid #cda573;border-radius:7px}
+#kite81-dialog{box-sizing:border-box;width:min(92vw,33rem);max-height:86dvh;overflow:auto;margin:auto;padding:.85rem}
+#kite81-dialog::backdrop{background:#13232a75}
+#kite81-dialog h2{margin:0 0 .4em;font:600 1.3rem Georgia,serif}
+#kite81-dialog p{margin:.5em 0;overflow-wrap:anywhere}#kite81-dialog p:empty{display:none}
+#kite81-dialog canvas{width:100%;height:auto;display:block;border-radius:3px}#kite81-dialog canvas[hidden]{display:none}
+#kite81-dialog button,#kite81-flight button{font:inherit;color:inherit;background:#36555c;border:1px solid #a39775;border-radius:4px;min-height:40px;padding:.4em .55em;cursor:pointer}
+#kite81-dialog button:focus-visible,#kite81-flight button:focus-visible{outline:2px solid #ffd68a}
+.kite81-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:4px;margin:.4rem 0}
+#kite81-dialog [aria-pressed=true]{background:#805d42}
+#kite81-flight{position:fixed;z-index:68;top:calc(env(safe-area-inset-top) + 3.8rem);left:max(.4rem,env(safe-area-inset-left));width:min(59vw,20rem);box-sizing:border-box;padding:3px;font-size:12px;display:grid;grid-template-columns:1fr auto;gap:2px;background:#203d45da}
+#kite81-flight[hidden],#kite81-flight [hidden]{display:none}#kite81-flight button[data-kite-act=help]{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;min-width:0}
+#kite81-flight button[data-kite-act=toggle]{min-width:29px}#kite81-flight output,.kite81-controls,#kite81-flight button[data-kite-act=decoy]{grid-column:1/-1}
+#kite81-flight output{font-size:11px;padding:0 .2em}.kite81-controls{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}#kite81-flight .kite81-controls button{padding:.22em;line-height:1.1}
+body.kite81-working #lt-touch-interact,body.kite81-working #lt-interact-prompt,body.kite81-flying #lt-focus-objective-peek{visibility:hidden!important}
+@media(max-height:475px){#kite81-flight{top:2.5rem;width:min(47vw,20rem)}#kite81-dialog{max-height:95dvh}#kite81-dialog canvas{max-width:49vh;margin:auto}}

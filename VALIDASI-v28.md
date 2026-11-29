@@ -1,0 +1,24 @@
+# Validasi v28 · Penjaga Cermin
+
+Rilis 28.0.0 dipublikasikan pada 15 November 2026 pukul 16.13 WIB ke [alamat utama](https://lembur-terakhir.ariepologeek.workers.dev/). Versi Worker `922a6d46-b9a8-4d06-b696-8d77a40cf0b3` aktif pada 100% trafik. Deployment `a8b2c3a4-4d39-4d46-8727-f77f507f32d6` dikonfirmasi melalui API.
+
+Paket berisi 22 berkas. Entry akhir `index-BxJ0d2UE.js`, modul hotel `hotel-world-DtFjnH39.js`. Worker berukuran 1.398.747 byte, dengan SHA-256 `6f8c71fab9e8f036d1565ad0e75df4a94f3f071251f7ce89fe28ac44d96f3555`.
+
+## Pemeriksaan fitur
+
+- **Denah dan kontrol HP** lulus di Chromium sentuh 390 × 844 dan 844 × 390. Pemain benar-benar menggeser joystick serta tombol Foto, berjalan memakai posisi baru, memotret, memutar layar, memakai tangan kiri/tombol besar, Batal, Reset dan Lanjutkan. Penempatan di atas kontrol lain ditolak. Denah mempertahankan arah serta penemuan setelah Continue. Fixture geometri melengkapi cakupan lantai hotel dan tiga area perjalanan. Bagasi juga diuji dari slot kosong sampai Tas tanpa injeksi aplikasi.
+- **Loading bertahap** diuji melalui build produksi dan service worker sebenarnya. Beranda serta kantor tidak meminta modul empat bab lain. Memilih Bagasi hanya meminta modul Bagasi. Sesudahnya reload offline, Lanjutkan dan Catatan berhasil. Run pertama tanpa controller service worker juga berhasil menyediakan bab offline sesudah instalasi selesai.
+- **Kegagalan unduhan** memakai injeksi HTTP 503 pada server lokal. Pemilihan slot lain, pemulihan cadangan dan konfirmasi penggantian slot menjaga indeks aktif, checkpoint, slot utama serta cadangan identik byte demi byte. Tombol Muat ulang & coba lagi berhasil melanjutkan pada alamat yang sama setelah koneksi dipulihkan. Uji quota Cache.put memastikan respons jaringan yang sudah berhasil tetap diterima game.
+- **Penginapan, lift dan puzzle** dimainkan dengan W, mouse, E dan C dari beranda serta pilihan slot. Pemain naik ke laundry, mempelajari aturan pantulan dari kaca aman, mendorong dua takik troli, memutar cermin 15°, membuka tuas dengan pantulan terlihat, menyalakan motor, melewati tangga belakang ke lobi, memanggil lift, naik ke atap, membaca log dan turun ke peron. Seluruh jalur dilalui memakai kontrol biasa. Instrumentasi development hanya membaca pose dan hasil untuk pengukuran.
+- **Simpan saat bergerak** dilakukan lewat menu sebenarnya saat lift berada pada tinggi 0,48825 menuju lantai dua. Reload dan Lanjutkan mempertahankan perjalanan, pintu tertutup dan tujuan. Posisi/sudut troli juga bertahan setelah reload di tengah puzzle.
+- **Foto Penjaga Cermin** diuji pada build final tanpa global aplikasi atau injeksi. Profil baru masuk dari beranda, naik lift melalui UI, menemui saksi, membuka denah lantai dua dan memotret pantulan. Album mencatat hotel_mirror28, Penjaga Cermin, lantai dua, Laundry. Foto memuat pantulan nyata.
+- **Pilihan antarbab** diuji untuk Rini, petugas dan profil netral. Run memakai checkpoint Bagasi sebelum keputusan yang sebelumnya direkam dari permainan. Posisi berdiri bebas tabrakan menjadi fixture, lalu E serta tombol serah terima sebenarnya menjalankan pilihan. Memulai hotel dengan mengganti slot yang sama menghasilkan kesaksian yang benar dan tetap sama setelah Continue. Profil netral menyediakan petugas laundry.
+- **Cadangan dan riwayat** memeriksa seratus lebih perjalanan melalui ekspor, parse dan impor game sebenarnya, bersama kedua orientasi kontrol. Idempotensi pilihan pertama, urutan waktu simpanan lama, data rusak serta kegagalan penyimpanan turut diperiksa.
+- **Regresi** kasus Budi sebelumnya lulus 613 assertion. Fixture hotel memeriksa optik pantulan, pintu, jalur kedua tangga serta normalisasi simpanan lama dan baru. Pembaruan v27.1 ke v28 melalui tombol Terapkan pembaruan pada satu alamat lokal mempertahankan checkpoint serta slot/cadangan identik byte demi byte sebelum Continue.
+- **Build game dan demo** lulus TypeScript serta Vite. Peringatan ukuran chunk dan stylesheet font runtime masih tampil. Seluruh 22 berkas preview cocok byte demi byte dengan paket akhir.
+
+Area kantor tetap menjadi fondasi beranda. Bus, Terminal, Bagasi dan Penginapan memakai modul yang dimuat saat diperlukan. Sesudah pembaruan, modul bab versi baru disediakan untuk offline setelah bab itu dibuka saat online.
+
+Uji langsung pada alamat publik lulus untuk Bagasi melalui slot kosong dan denah lokal, serta Penginapan melalui lift, saksi, denah laundry dan foto Penjaga Cermin. Pengujian publik memakai kontrol biasa. Pembacaan posisi pada uji hotel publik memakai checkpoint yang ditulis lewat Jeda, tanpa injeksi aplikasi atau perubahan pose. Semua 22 aset publik dan HTML alamat utama cocok byte demi byte dengan paket.
+
+Laporan, screenshot, arsip sumber dan salinan Worker berada di `artifacts/v28`. Pengujian memakai browser desktop dan emulasi layar sentuh. HP fisik dan FPS perangkat nyata belum diuji dalam rilis ini.

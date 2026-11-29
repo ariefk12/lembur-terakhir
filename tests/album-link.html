@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Investigation board evidence connections</title>
+<div id="ui-root"></div>
+<script type="module">
+  import { createScopedStorage } from '../src/game-storage';
+  const storage = createScopedStorage(() => sessionStorage, 'album-link-fixture:' + location.search + ':');
+  Object.defineProperty(window, 'localStorage', { value: storage });
+
+  function equal(actual, expected, label) {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) throw Error(label + ': expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
+  }
+  window.openFixture = async expected => {
+    const { startLocalizedGame } = await import('../src/full-language');
+    const { InvestigationAlbumUI } = await import('../src/investigation-album-ui');
+    const { InvestigationAlbumStore, ALBUM_KEY, ALBUM_LIMITS } = await import('../src/investigation-album');
+    const { GameUI } = await import('../src/ui');
+    await new Promise(resolve => startLocalizedGame(resolve));
+    const lang = new URLSearchParams(location.search).get('lang');
+    equal(document.documentElement.lang, lang, 'board language');
+    const en = lang === 'en';
+    const saved = en ? 'Evidence connection saved.' : 'Hubungan bukti tersimpan.';
+    const denied = en ? 'The connection could not be saved. Try again.' : 'Hubungan belum tersimpan. Coba simpan lagi.';
+    const different = en ? 'Choose two different pieces of evidence.' : 'Pilih dua bukti yang berbeda.';
+    const missing = en ? 'Selected evidence is unavailable. Reopen the board and choose two items from the album.' :
+      'Bukti yang dipilih tidak tersedia. Buka kembali papan dan pilih dua bukti dari album.';
+    const full = en ? 'The board has reached its connection limit. Remove a connection before adding another.' :
+      'Batas hubungan bukti tercapai. Hapus satu hubungan sebelum menambah yang baru.';
+    const store = new InvestigationAlbumStore(storage), game = new GameUI({});
+    const run = 'synthetic-links';
+    const ui = new InvestigationAlbumUI(store, { onToast: message => game.showToast(message) });
+    const find = selector => document.querySelector(selector);
+    function openBoard(runId = run) {
+      ui.open(runId);
+      find('[data-album-tab="board"]').click();
+    }
+    const fields = () => ['from', 'to', 'link-label'].map(key => find('[data-album-' + key + ']'));
+    const values = () => fields().map(el => el.value);
+    function fill(draft) {
+      fields().forEach((el, i) => { el.value = draft[i]; });
+      equal(values(), draft, 'fixture can select this pair');
+    }
+    async function submit() {
+      game.clearNotices();
+      find('[data-album-connect]').click();
+      await new Promise(requestAnimationFrame);
+      return find('.lt-toast-banner.is-visible')?.textContent;
+    }
+    const onDisk = () => new InvestigationAlbumStore(storage).snapshot();
+    function checkError(message) {
+      const status = find('[data-album-link-form] [role="status"]');
+      equal(status?.checkVisibility(), true, 'visible status at link form');
+      equal(status.innerText, message, 'localized form feedback');
+    }
+    let blocked = false, attempts = 0;
+    const write = storage.setItem;
+    storage.setItem = (key, value) => {
+      if (key === ALBUM_KEY) {
+        attempts++;
+        if (blocked) throw new DOMException('Synthetic write failure', 'QuotaExceededError');
+      }
+      write(key, value);
+    };
+    if (new URLSearchParams(location.search).has('draft')) {
+      const first = store.addNote('First local note', run, 'First local item');
+      const second = store.addNote('Second local note', run, 'Second local item');
+      const separate = store.addNote('Separate pin', run);
+      const outside = store.addNote('Other journey item', 'other-synthetic-journey');
+      openBoard();
+      fill([second, first, '']);
+      fields()[2].focus();
+      window.linkDraftFixture = {
+        first, second, separate, outside, values, fill, fields, find, submit, checkError, openBoard,
+        state: onDisk, writes: () => attempts, refresh: () => ui.refresh(),
+        block: value => { blocked = value; },
+        remove: id => store.deleteEvidence(id),
+        close: () => find('[data-album-close]').click(),
+      };
+      return;
+    }
+    if (!expected) {
+      for (const title of ['Synthetic clock', 'Synthetic log']) store.addNote(title, run, title);
+      const original = store.snapshot();
+      equal(original.evidence.map(e => e.pinned), [true, true], 'two pinned items');
+      openBoard();
+      const [first, second] = values();
+      fill([second, first, '']);
+      fields()[2].focus();
+      blocked = true;
+      const before = attempts;
+      window.retryLink = async label => {
+        const draft = [second, first, label];
+        equal(values(), draft, 'label entered in the board input');
+        const failureToast = await submit();
+        equal([attempts - before, store.snapshot(), onDisk()], [1, original, original], 'failed write leaves album intact');
+        equal(values(), draft, 'failed write retains reversed selections and exact label');
+        equal(failureToast, denied, 'storage failure toast');
+        checkError(denied);
+        blocked = false;
+        equal(await submit(), saved, 'retry succeeds without reentry');
+        equal(attempts - before, 2, 'one write per submission');
+        equal(values(), [first, second, ''], 'successful retry resets the form');
+        equal([...document.querySelectorAll('.lt21-album-warning')].some(el => el.checkVisibility()), false, 'resolved failure cleared');
+        return { original, first, second, label };
+      };
+      return;
+    }
+    const { original, first, second, label } = expected;
+    const ids = original.evidence.map(e => e.id);
+    openBoard();
+    const restored = onDisk();
+    equal(restored.connections.map(c => [c.from, c.to, c.label]), [[second, first, label.trim()]], 'one matching link after page reload');
+    equal(restored.evidence, original.evidence, 'both original items preserved');
+    equal(find('.lt21-album-links b').textContent, label.trim(), 'stored label on reopened board');
+
+    fill([first, first, 'same item']);
+    equal(await submit(), different, 'self-link feedback');
+    checkError(different);
+    equal(values(), [first, first, 'same item'], 'self-link validation keeps draft');
+    equal(attempts, 0, 'self-link does not write');
+
+    fill([first, second, '']);
+    equal(await submit(), saved, 'opposite order updates existing link');
+    equal(onDisk().connections.map(c => [c.id, c.defaultLabel]), [[restored.connections[0].id, true]], 'optional label and stable unordered identity');
+    equal(find('.lt21-album-links b').textContent, en ? 'Connected' : 'Terhubung', 'localized default label');
+
+    const gone = store.addNote('temporary synthetic item', run);
+    ui.refresh();
+    fill([first, gone, 'missing item']);
+    equal(store.deleteEvidence(gone), true, 'remove selected item before submission');
+    const beforeMissing = attempts;
+    equal(await submit(), missing, 'missing evidence feedback');
+    checkError(missing);
+    equal(values(), [first, gone, 'missing item'], 'stale selection keeps draft');
+    equal(attempts, beforeMissing, 'invalid endpoints do not write');
+
+    // Twelve items have 66 distinct pairs. Fill the board, leaving one pair for the form.
+    while (ids.length < 12) ids.push(store.addNote('Synthetic note ' + ids.length, run));
+    const pairs = ids.flatMap((id, i) => ids.slice(i + 1).map(other => [id, other]));
+    for (const [a, b] of pairs.slice(0, ALBUM_LIMITS.connections)) equal(store.connect(a, b), true, 'seed valid link');
+    ui.refresh();
+    const [a, b] = pairs[ALBUM_LIMITS.connections];
+    const pending = [b, a, '  New route  '];
+    fill(pending);
+    const beforeFull = onDisk(), writesAtLimit = attempts;
+    equal(beforeFull.connections.length, ALBUM_LIMITS.connections, 'fixture at capacity');
+    equal(await submit(), full, 'capacity feedback');
+    checkError(full);
+    equal(values(), pending, 'capacity rejection keeps draft');
+    equal(onDisk(), beforeFull, 'capacity leaves complete album intact');
+    equal(attempts, writesAtLimit, 'capacity rejection does not write');
+
+    find('[data-album-unlink]').click();
+    equal(values(), pending, 'making room on the board preserves pending link');
+    equal(await submit(), saved, 'pending link saved after making room');
+    const after = onDisk().connections;
+    equal(after.length, ALBUM_LIMITS.connections, 'returns to capacity');
+    equal(after.filter(c => c.from === b && c.to === a).map(c => c.label), ['New route'], 'one pending link persisted');
+    fill([a, b, 'Edited at capacity']);
+    equal(await submit(), saved, 'an existing pair can be edited at capacity');
+    equal(onDisk().connections.length, ALBUM_LIMITS.connections, 'edit creates no duplicate');
+    equal(onDisk().connections.find(c => c.id === after.at(-1).id)?.label, 'Edited at capacity', 'edit persisted');
+  };
+</script>
+</html>

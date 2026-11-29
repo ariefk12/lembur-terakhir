@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<title>Replay score result focus</title>
+<button id="opener">Hasil tantangan</button>
+<div id="ui-root"></div>
+<script type="module">
+  import { createScopedStorage } from '../src/game-storage';
+  const storage = createScopedStorage(() => sessionStorage, crypto.randomUUID() + ':');
+  Object.defineProperty(window, 'localStorage', { value: storage });
+  window.prepareResult = async () => {
+    const { startLocalizedGame } = await import('../src/full-language');
+    const { ReplayChallengesUI } = await import('../src/replay-challenges-ui');
+    const { ReplayChallengeStore, makeReplayConfig, normalizeReplayRun } = await import('../src/replay-challenges');
+    const { SaveSlotStore } = await import('../src/save-slots');
+    const { checkpoint } = await import('./checkpoint-fixture.js');
+    await new Promise(resolve => startLocalizedGame(resolve));
+
+    const store = new ReplayChallengeStore(storage), slots = new SaveSlotStore(storage);
+    const previous = store.createRun(makeReplayConfig('office', 'PREVIOUS-SYNTHETIC'));
+    if (!store.completeRun(previous).ok) throw Error('Cannot seed previous score');
+    const run = store.createRun(makeReplayConfig('office', 'RETRY-SYNTHETIC'));
+    run.elapsed = 123;
+    const cp = checkpoint(100);
+    cp.extras.replay = run;
+    if (!slots.write(cp)) throw Error('Cannot seed replay checkpoint');
+
+    const calls = [], write = storage.setItem;
+    let blocked = true, denials = 0, result, finished;
+    storage.setItem = (key, value) => {
+      if (blocked && key === 'lembur_terakhir_replay_scores_v22') {
+        denials++;
+        throw new DOMException('Synthetic score write refusal', 'QuotaExceededError');
+      }
+      write(key, value);
+    };
+    const ui = new ReplayChallengesUI(store, {
+      onExit: () => calls.push('exit'), onClose: () => calls.push('close'),
+      onStart: config => calls.push(config.seed),
+    });
+    document.querySelector('#opener').onclick = () => {
+      const saved = normalizeReplayRun(slots.read()?.extras.replay);
+      if (!saved) throw Error('Synthetic run is no longer recoverable');
+      result = store.completeRun(saved);
+      finished = saved.finished;
+      ui.showResult(result);
+    };
+    window.fixture = {
+      unblock() { blocked = false; },
+      progress: () => slots.contents(slots.activeId),
+      scores: () => new ReplayChallengeStore(storage).scores(),
+      outcome: () => [result.ok, result.score?.runId ?? null, finished, denials],
+      calls, runId: run.id,
+    };
+  };
+</script>
+</html>

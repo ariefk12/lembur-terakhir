@@ -1,0 +1,26 @@
+# Audit pemain Lembur Terakhir v27.0.0
+
+15 November 2026 · [Game publik](https://lembur-terakhir.ariepologeek.workers.dev/)
+
+Pada pembukaan **Penunggu Jam Nol**, pemain bisa berjalan ke atrium dan membuka pintu resepsionis. Hambatan pertama muncul tepat di kusen. Tombol yang paling menonjol menawarkan kapur saat tujuan pemain adalah masuk. Di **Tamu Kamar 307**, petunjuk mengantar pemain sampai melihat penunggu, lalu kamera memberi pesan yang bertentangan dengan gambar yang baru diambil.
+
+## Urutan perbaikan
+
+| Urutan | Yang dialami saat bermain | Perubahan dan cara mengeceknya |
+| --- | --- | --- |
+| 1. Aksi utama di pintu | Sekitar dua meter dari Resepsionis Malam, misi meminta pemain membuka pintu. Sasaran 1/2 adalah **Tandai kusen**. Interaksi membuka denah. Setelah menutup denah dan mengganti ke sasaran 2/2, Interaksi membuka pintu. | Saat menghadap pintu tujuan yang tertutup, jadikan **Buka pintu** tindakan pertama. Simpan kapur sebagai tindakan kedua. Mulai dari slot kosong dan pastikan satu ketukan pada Interaksi membuka pintu dari posisi yang sama. [Sasaran awal](artifacts/audit-pemain/mobile-10-sasaran.png) · [Sesudah mengganti sasaran](artifacts/audit-pemain/mobile-13-aksi-pintu.png) |
+| 2. Foto penunggu hotel | Dari kamar jaga, pemain menekan E untuk mengintip, lalu C saat wajah tamu ada di tengah bidikan. Gambar album memperlihatkan mata dan tubuh tamu. Kuota turun dari 2/2 ke 1/2, pesan mengatakan tidak ada kejanggalan, dan album mencatat **Foto lingkungan · Kantor Utama**, lantai 13. | Kenali penampakan hotel yang terlihat dalam bingkai dan ambil lokasi dari bab aktif. Uji dua jepretan dari tempat yang sama. Saat sosok terlihat, album harus mencatat penampakan di kamar jaga. Saat koridor kosong, album harus mencatat foto lingkungan di kamar jaga. [Pesan kamera](artifacts/audit-pemain/hotel/12-foto.jpg) · [Gambar yang disimpan kamera](artifacts/audit-pemain/hotel/13-album.jpg) |
+| 3. Ruang pandang saat horor | Di HP, kartu penampakan menutup papan ATRIUM. Sesudah menekan **Hadap**, kepala kuntilanak tertutup kartu. Beralih ke **Ringkas** langsung memperlihatkan sosoknya. Di desktop, tombol interaksi dan teks masih menutupi sebagian sosok setelah E di lubang intip. | Gunakan Ringkas pada kunjungan pertama di HP, tampilkan tujuan baru satu baris sebentar, dan hormati pilihan yang sudah disimpan. Setelah **Hadap** atau **Intip** berhasil, pudarkan prompt selama penampakan. Pastikan wajah dan arah jalan terlihat saat pemain berjalan dan saat kamera diam. [Sebelum](artifacts/audit-pemain/mobile-05-hadap-hantu.png) · [Sesudah Ringkas](artifacts/audit-pemain/mobile-06-ringkas.png) · [Lubang intip](artifacts/audit-pemain/hotel/11-sosok.jpg) |
+| 4. Petunjuk sesuai tahap cerita | Sebelum buku absen dibaca, aksi biru **Kembalikan Nama Laras** sudah muncul di atrium. Menekannya menyuruh pemain ke arsip B2. Di hotel, pemain yang berjalan lurus ke lobi mendapat **Panggil Jemputan** sebelum buku tamu. Mikrofon meminta daftar dari kamar. | Tampilkan aksi pengembalian nama setelah bukti identitas ditemukan. Pada kunjungan pertama ke lobi, utamakan buku tamu. Jika pemain memeriksa mikrofon lebih awal, arahkan ke buku di sebelahnya. Petunjuk pertama di kedua bab harus bisa langsung dikerjakan. [Aksi Laras](artifacts/audit-pemain/mobile-07-aksi-laras.png) · [Meja lobi](artifacts/audit-pemain/hotel/03-lobi.jpg) |
+| 5. Memulai dari HP | Pada layar 390 × 844 dengan profil kosong, tombol **Mulai Penunggu Jam Nol** dimulai di y=864 dan **Mulai Tamu Kamar 307** di y=1085. Sorotan atas masih menyebut Bagasi v26. Empat pilihan aturan klasik muncul saat episode Penunggu dipilih. | Tempatkan **Mulai cerita** atau **Lanjutkan** di layar pertama. Letakkan **Pilih bab** sesudahnya, tampilkan aturan klasik ketika mode itu dipilih, dan sesuaikan sorotan dengan versi yang sedang dibuka. [Layar pertama](artifacts/audit-pemain/beranda-390.png) |
+
+## Dua penyempurnaan untuk hotel
+
+- **Bantu pemain menemukan belokan.** Di lobi, *Peta perjalanan* menunjukkan urutan tempat dan tujuan menyebut “sisi barat”. Di depan meja tamu, petunjuk yang langsung bisa dipakai adalah letak pangkal tangga terhadap rak kunci. Pasang panah di ujung meja yang terlihat dari posisi membaca buku. Uji dengan pemain yang belum menghafal gedung. [Peta saat berada di lobi](artifacts/audit-pemain/hotel/05-peta.jpg)
+- **Samakan bunyi dan gerak gagang.** Permainan menjadwalkan tiga gerak gagang. Dalam pemeriksaan sinyal audio, efek untuk satu gerakan memiliki empat hentakan cepat dalam 0,34 detik. Gunakan satu bunyi yang jelas per gerak. Uji apakah pemain bisa menghitung sampai tiga dengan suara saja, lalu ulangi dengan suara dimatikan dan gagang terlihat. [Pengukuran efek](artifacts/audit-pemain/audio-ketukan.json)
+
+## Cakupan
+
+Pengujian memakai versi publik dengan profil browser baru. Jalur kantor dimainkan pada emulasi sentuh 390 × 844, dari beranda hingga membuka resepsionis. Hotel dimainkan di desktop 1280 × 800, dari peron, buku tamu, tangga tamu, hingga memotret melalui lubang intip. Kedua jalur memakai kontrol permainan biasa. Posisi tombol diukur dari tampilan browser. Efek ketukan diperiksa terpisah dari sampel audio game sebelum pemrosesan posisi dan speaker.
+
+Audit berfokus pada pengalaman awal kedua bab. Ending, performa HP fisik, dan tingkat keberhasilan pemain lain berada di luar pengujian ini.

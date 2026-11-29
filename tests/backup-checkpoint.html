@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Active checkpoint Settings export</title>
+<base href="/">
+<link rel="stylesheet" href="/src/style.css">
+<div id="game-container">
+  <canvas id="game-canvas"></canvas><div id="vhs-overlay"></div><div id="uv-vignette"></div>
+  <div id="sanity-vignette"></div><div id="camera-flash-overlay"></div><div id="ui-root"></div>
+</div>
+<script type="module">
+  import { createScopedStorage } from '/src/game-storage';
+  Object.defineProperty(window, 'localStorage', { value: createScopedStorage(() => sessionStorage, crypto.randomUUID() + ':') });
+</script>
+<script type="module">
+  import { createScopedStorage, gameStorage } from '/src/game-storage';
+  import { DEMO_STORAGE_PREFIX, IS_DEMO } from '/src/demo-config';
+  import { CHECKPOINT_KEY, checkpointProfileStamp } from '/src/checkpoint';
+  import { SaveSlotStore, slotStorageKey, decodeSlotEnvelope } from '/src/save-slots';
+  import { importProgress, parseProgress } from '/src/save-transfer';
+  import { profile, checkpoint } from '/tests/checkpoint-fixture.js';
+
+  const profileKey = 'lembur_terakhir_player_profile_v3';
+  const player = { ...profile, totalWins: 0, totalFloorsCleared: 0, emergencyLoanClaimed: false };
+  gameStorage.setItem(profileKey, JSON.stringify(player));
+  const slots = new SaveSlotStore(gameStorage);
+  const initial = checkpoint(100);
+  initial.profileStamp = checkpointProfileStamp(player);
+  if (!slots.write(initial)) throw Error('Could not seed the synthetic slot');
+
+  function equal(actual, expected, label) {
+    if (actual !== expected) throw Error(label + ': expected ' + expected + ', got ' + actual);
+  }
+  async function visible(selector) {
+    const deadline = performance.now() + 10000;
+    while (!document.querySelector(selector)?.checkVisibility()) {
+      if (performance.now() > deadline) throw Error('Timed out waiting for ' + selector);
+      await new Promise(requestAnimationFrame);
+    }
+    return document.querySelector(selector);
+  }
+  window.runTest = async () => {
+    const scope = IS_DEMO ? 'demo' : 'full';
+    const primary = slotStorageKey(1), backup = slotStorageKey(1, true);
+    const scopedPrimary = (IS_DEMO ? DEMO_STORAGE_PREFIX : '') + primary;
+    const write = localStorage.setItem, click = HTMLAnchorElement.prototype.click;
+    const attempted = [];
+    let block = true, download;
+    localStorage.setItem = (key, value) => {
+      if (block && key === scopedPrimary) {
+        attempted.push(decodeSlotEnvelope(value)?.checkpoint.game.flashlightMode);
+        throw new DOMException('Synthetic checkpoint write failure', 'QuotaExceededError');
+      }
+      write(key, value);
+    };
+    HTMLAnchorElement.prototype.click = function () {
+      download = { name: this.download, text: fetch(this.href).then(response => response.text()) };
+    };
+    async function exportFrom(host, kind = 'progres') {
+      download = undefined;
+      (await visible(host + ' [data-save-export]')).click();
+      equal(Boolean(download), true, 'Settings produced an export');
+      const text = await download.text;
+      const timestamp = new Date(JSON.parse(text).exportedAt).toISOString().replace(/[:.]/g, '-');
+      equal(download.name, 'lembur-terakhir-' + kind + (IS_DEMO ? '-demo' : '') + '-' + timestamp + '.json', 'download name uses the envelope timestamp');
+      const status = (await visible(host + ' [data-save-export-status]')).textContent;
+      return { text, status };
+    }
+    const en = new URLSearchParams(location.search).get('lang') === 'en';
+    const ready = en ? 'This backup passed the import checks.' : 'File cadangan ini lolos pemeriksaan impor.';
+    const warning = en ? 'The latest checkpoint for this shift could not be saved. This file contains only previously saved data. Stay in this shift and try exporting again.' :
+      'Checkpoint terbaru untuk shift ini gagal disimpan. File ini hanya memuat data yang sudah tersimpan. Tetap di shift ini dan coba ekspor lagi.';
+    const recovery = en ? 'The game cannot import this file. Keep it for manual recovery and choose another backup to restore progress.' :
+      'Game tidak dapat mengimpor file ini. Simpan untuk pemulihan manual dan pilih cadangan lain untuk memulihkan progres.';
+    try {
+      (await visible('#lt-home-settings summary')).click();
+      const home = await exportFrom('#lt-home-settings');
+      equal(home.status, ready, 'Home export status');
+      equal(parseProgress(home.text, scope)[primary], gameStorage.getItem(primary), 'Home exported its stored slot');
+      equal(attempted.length, 0, 'Home checkpoint write attempts');
+      block = false;
+      (await visible('#lt-session-continue')).click();
+      (await visible('#lt-session-resume')).click();
+      const flashlight = await visible('#lt-hud-btn-flashlight');
+      const old = slots.contents(1), legacy = gameStorage.getItem(CHECKPOINT_KEY);
+      equal(slots.read(1).game.flashlightMode, 'off', 'last saved flashlight');
+      block = true;
+      flashlight.click();
+      (await visible('#lt-hud-btn-settings')).click();
+      const panel = '#lt-settings-modal';
+      await visible(panel + ' [data-save-export]');
+      const before = attempted.length;
+      const stale = await exportFrom(panel);
+      equal(attempted.length, before + 1, 'export attempted a fresh checkpoint');
+      equal(attempted.at(-1), 'normal', 'live flashlight in rejected checkpoint');
+      const entries = parseProgress(stale.text, scope);
+      equal(entries[primary], old.primary, 'exported primary bytes');
+      equal(entries[backup], old.backup, 'exported fallback bytes');
+      equal(entries[CHECKPOINT_KEY], legacy, 'exported legacy checkpoint bytes');
+      equal(entries[profileKey], gameStorage.getItem(profileKey), 'exported profile bytes');
+      const target = createScopedStorage(() => sessionStorage, crypto.randomUUID() + ':');
+      importProgress(target, entries, scope);
+      equal(new SaveSlotStore(target).read(1).game.flashlightMode, 'off', 'restored last-saved flashlight');
+      equal(stale.status, warning + '\n' + ready, 'failed active save with importable older bytes');
+
+      const damaged = slotStorageKey(2);
+      gameStorage.setItem(damaged, '{damaged fixture');
+      const salvage = await exportFrom(panel, 'recovery');
+      equal(JSON.parse(salvage.text).entries[damaged], '{damaged fixture', 'recovery file retains damaged bytes');
+      let rejection;
+      try { parseProgress(salvage.text, scope); } catch (error) { rejection = error.message; }
+      equal(rejection, 'Slot 2 dan cadangannya tidak dapat dimuat. Pilih file cadangan lain.', 'recovery file fails import checks');
+      equal(salvage.status, warning + '\n' + recovery, 'failed active save with recovery-only data');
+      gameStorage.removeItem(damaged);
+
+      block = false;
+      const retried = await exportFrom(panel);
+      equal(retried.status, ready, 'successful retry clears the warning');
+      const fresh = parseProgress(retried.text, scope);
+      importProgress(target, fresh, scope);
+      equal(new SaveSlotStore(target).read(1).game.flashlightMode, 'normal', 'retry restores live flashlight');
+      equal(fresh[primary], gameStorage.getItem(primary), 'retry exports newly committed bytes');
+    } finally {
+      localStorage.setItem = write;
+      HTMLAnchorElement.prototype.click = click;
+    }
+  };
+</script>
+<script type="module" src="/src/main.ts"></script>
+</html>

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<title>Apply a waiting game update</title>
+<main class="lt-home-shell"><div class="lt-home-launch"></div>
+  <details id="lt-home-settings"><summary>Pengaturan</summary><div class="lt-home-detail-body"></div></details>
+</main>
+<section id="lt-settings-modal"><div class="lt-settings-body"></div></section>
+<script type="module">
+  import { createScopedStorage } from '../src/game-storage';
+  Object.defineProperty(window, 'localStorage', { value: createScopedStorage(() => sessionStorage, crypto.randomUUID() + ':') });
+  const registration = new EventTarget(), workers = new EventTarget();
+  Object.assign(registration, { active: { postMessage() {} }, waiting: null, installing: null });
+  Object.assign(workers, { controller: registration.active, ready: Promise.resolve(registration), register: async () => registration });
+  Object.defineProperty(navigator, 'serviceWorker', { value: workers });
+  const frame = () => new Promise(requestAnimationFrame);
+  function equal(actual, expected, label) {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) throw Error(label + ': expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
+  }
+  function waiting(onPost) {
+    const worker = new EventTarget();
+    worker.posts = [];
+    worker.postMessage = message => { worker.posts.push(message); onPost?.(); };
+    registration.installing = worker;
+    registration.dispatchEvent(new Event('updatefound'));
+    registration.installing = null;
+    registration.waiting = worker;
+    worker.state = 'installed';
+    worker.dispatchEvent(new Event('statechange'));
+    return worker;
+  }
+  function takeover(worker) {
+    workers.controller = registration.active = worker;
+    workers.dispatchEvent(new Event('controllerchange'));
+  }
+
+  window.runTest = async () => {
+    const { startLocalizedGame } = await import('../src/full-language');
+    const { InstallUI } = await import('../src/install-ui');
+    await new Promise(resolve => startLocalizedGame(resolve));
+    const lang = new URLSearchParams(location.search).get('lang'), en = lang === 'en';
+    equal([import.meta.env.PROD, document.documentElement.lang], [true, lang], 'production and locale');
+    let atHome = true, reloads = 0;
+    const errors = [];
+    window.addEventListener('error', e => { errors.push(e.message); e.preventDefault(); });
+    navigation.addEventListener('navigate', e => {
+      if (e.navigationType === 'reload') { reloads++; e.preventDefault(); }
+    });
+    // This worker finished installing before the game registered its listeners.
+    const retiring = waiting();
+    const ui = new InstallUI(() => atHome);
+    ui.update(); await frame();
+    document.querySelector('#lt-home-settings summary').click();
+    const banner = document.querySelector('#lt-home-update-banner');
+    const home = banner.querySelector('button');
+    const settings = document.querySelector('#lt-home-settings [data-install-update]');
+    const panel = document.querySelector('#lt-settings-modal [data-install-update]');
+    const buttons = [home, settings, panel];
+    const activate = 'ACTIVATE_UPDATE';
+    const deny = () => { throw new DOMException('Synthetic retired worker', 'InvalidStateError'); };
+    function click(button) {
+      equal(button.checkVisibility() && !button.disabled, true, 'action available to player');
+      button.click();
+    }
+    function feedback(message) {
+      equal(banner.checkVisibility() && banner.innerText.includes(message), true, 'visible Home feedback: ' + banner.innerText);
+      for (const status of document.querySelectorAll('[data-install-status]')) {
+        equal(status.checkVisibility() && status.innerText.includes(message), true, 'visible Settings feedback: ' + status.innerText);
+      }
+    }
+    const retry = en ? 'Try again' : 'Coba lagi';
+    const loading = en ? 'Applying updates...' : 'Menerapkan pembaruan...';
+    click(en ? settings : home);
+    equal(retiring.posts, [activate], 'already-waiting worker accepted the request');
+    equal(buttons.every(button => button.disabled), true, 'accepted request is pending');
+    retiring.state = 'redundant';
+    retiring.dispatchEvent(new Event('statechange'));
+    await frame();
+    const retiredNotice = banner.innerText;
+    const retiredActions = buttons.some(button => button.checkVisibility() && !button.disabled);
+    const replacement = waiting();
+    await frame();
+    equal(buttons.map(button => [button.disabled, button.textContent]), buttons.map(() => [false, retry]),
+      'replacement enables retry after the accepted worker became redundant');
+    feedback(en ? 'A newer update is ready. Try applying it from Home.' :
+      'Pembaruan sebelumnya sudah diganti. Coba terapkan pembaruan baru dari beranda.');
+    equal(retiredActions, false, 'a redundant worker still referenced by registration cannot be retried');
+    equal(retiredNotice.includes(en ? 'This update is no longer available.' : 'Pembaruan ini tidak lagi tersedia.'), true,
+      'statechange alone replaces loading feedback without a replacement');
+    equal(replacement.posts, [], 'replacement waits for explicit retry');
+    takeover(retiring); await frame();
+    equal(reloads, 0, 'retired worker cannot authorize reload');
+    click(en ? home : settings);
+    retiring.dispatchEvent(new Event('statechange'));
+    takeover(retiring); await frame();
+    equal([retiring.posts, replacement.posts, reloads], [[activate], [activate], 0], 'late signals from the old worker cannot consume the retry');
+    feedback(loading);
+    equal(buttons.every(button => button.disabled), true, 'late signals cannot unlock the replacement');
+    atHome = false; registration.waiting = null; takeover(replacement);
+    atHome = true; ui.update(); takeover(replacement); await frame();
+    equal(reloads, 0, 'replacement takeover in a shift does not reload, including on return Home');
+
+    const a = waiting(deny);
+    await frame();
+    equal(home.textContent, en ? 'Apply update' : 'Terapkan pembaruan', 'initial Home action');
+    equal(document.querySelector('[data-install-status]').innerText.includes(en
+      ? 'An update is ready. Save your shift and apply it from Home.'
+      : 'Pembaruan siap; terapkan dari beranda setelah menyimpan shift.'), true, 'ready guidance in Settings');
+    click(home);
+    takeover({ postMessage() {} }); await frame();
+    equal([a.posts, buttons.map(b => b.disabled), reloads, errors.length],
+      [[activate], [false, false, false], 0, 0], 'rejection recovers controls and disarms reload');
+    equal(buttons.map(b => b.textContent), [retry, retry, retry], 'localized retry actions');
+    feedback(en ? 'The update could not be started. Try again from Home.' : 'Pembaruan belum dapat dimulai. Coba lagi dari beranda.');
+
+    const b = waiting(() => { registration.waiting = null; deny(); });
+    await frame(); click(settings); await frame();
+    equal(b.posts, [activate], 'Settings attempted its current worker');
+    feedback(en ? 'The update could not be started. Try again from Home when an update is available.' :
+      'Pembaruan belum dapat dimulai. Coba lagi dari beranda saat pembaruan tersedia.');
+    equal(buttons.some(button => button.checkVisibility() && !button.disabled), false, 'no action without a waiting worker');
+    takeover(a); await frame();
+    equal(reloads, 0, 'a late controller change after the second rejection is ignored');
+
+    const accepted = waiting();
+    atHome = false; ui.update(); await frame();
+    equal([banner.checkVisibility(), panel.disabled], [false, true], 'update is restricted to Home');
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    equal(accepted.posts, [], 'handler rechecks Home');
+    atHome = true; ui.update(); await frame();
+    click(settings);
+    home.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    equal(accepted.posts, [activate], 'one activation even while accepted worker is still waiting');
+    registration.waiting = null; ui.update(); await frame();
+    equal(accepted.posts, [activate], 'retry posts to replacement');
+    equal(buttons.map(button => [button.disabled, button.textContent]), buttons.map(() => [true, loading]), 'accepted update locks both entry points');
+    feedback(loading);
+    takeover(b); await frame();
+    equal(reloads, 0, 'unrelated takeover cannot consume accepted request');
+    takeover(accepted); takeover(accepted); await frame();
+    equal(reloads, 1, 'accepted takeover reloads once on Home');
+
+    const duringShift = waiting();
+    await frame(); click(home);
+    atHome = false; registration.waiting = null; takeover(duringShift);
+    atHome = true; ui.update(); takeover(duringShift); await frame();
+    equal([duringShift.posts, reloads, errors], [[activate], 1, []], 'accepted takeover during a shift never arms a later reload');
+  };
+</script>
+</html>

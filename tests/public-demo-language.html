@@ -1,0 +1,115 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Public demo language switch</title>
+<iframe id="demo" title="Standalone demo" credentialless width="390" height="640"></iframe>
+<script type="module">
+  const demo = document.querySelector('#demo');
+  const game = () => demo.contentWindow;
+  const find = selector => demo.contentDocument.querySelector(selector);
+  const key = 'lt_public_demo_checkpoint_v1';
+  const preference = 'lt_language_preference_v1';
+  function equal(actual, expected, label) {
+    if (actual !== expected) throw Error(`${label}: expected ${expected}, got ${actual}`);
+  }
+  function waitForLoad(action) {
+    const loaded = new Promise(resolve => demo.addEventListener('load', resolve, { once: true }));
+    action();
+    return loaded;
+  }
+  function chooseLanguage(lang) {
+    const select = find('#pd-language');
+    const settings = select.closest('details');
+    if (!settings.open) settings.querySelector('summary').click();
+    select.value = lang;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function denyCheckpointWrites() {
+    const storage = game().Storage.prototype;
+    const write = storage.setItem;
+    const attempts = [];
+    storage.setItem = function(name, value) {
+      if (name === key) {
+        attempts.push(JSON.parse(value));
+        throw new DOMException('Synthetic full storage', 'QuotaExceededError');
+      }
+      return write.call(this, name, value);
+    };
+    return { attempts, restore() { storage.setItem = write; } };
+  }
+
+  window.runTest = async () => {
+    const lang = new URLSearchParams(location.search).get('lang');
+    const other = lang === 'id' ? 'en' : 'id';
+    await waitForLoad(() => { demo.src = '/?lang=' + other; });
+    equal(find('.pd-home') !== null, true, 'standalone demo Home');
+    const homeWrites = denyCheckpointWrites();
+    find('#pd-start').click();
+    find('#pd-pause').click();
+    chooseLanguage(lang);
+    equal(find('#pd-language').value, other, 'new shift kept its language after the first save failed');
+    equal(game().localStorage.getItem(key), null, 'new shift has no saved checkpoint');
+    find('#pd-resume').click();
+    equal(find('.pd-modal').hidden, true, 'Resume works with storage blocked');
+    find('#pd-pause').click();
+    find('#pd-stop').click();
+    find('#pd-replay').click();
+
+    const seed = {
+      schema: 1, protocol: 'public-demo-1', savedAt: '2026-01-01T00:00:00.000Z',
+      pose: { x: 0, z: -7.5, yaw: Math.PI },
+      run: { floor: 3, sanity: 75, caffeine: 42.001, task: true, coffee: true, cat: false,
+        activeSeconds: 50, decisions: [{ floor: 4, choice: 'emergency', correct: true, activeSeconds: 30 }],
+        revisions: 2, firstLaptopSeconds: 12 },
+    };
+    const stored = JSON.stringify(seed);
+    homeWrites.restore();
+    game().localStorage.setItem(key, stored);
+    const homeSwitch = denyCheckpointWrites();
+    await waitForLoad(() => chooseLanguage(lang));
+    equal(homeSwitch.attempts.length, 0, 'Home needs no checkpoint write');
+    equal(find('.pd-home #pd-language').value, lang, 'Home navigated to selected language');
+    equal(game().localStorage.getItem(key), stored, 'Home preserved checkpoint');
+
+    const blocked = denyCheckpointWrites();
+    find('#pd-continue').click();
+    // Let time advance far enough to distinguish the live shift from the older checkpoint.
+    while (find('#pd-coffee').textContent.includes('43%')) await new Promise(requestAnimationFrame);
+    if (lang === 'id') find('#pd-pause').click();
+    else demo.contentDocument.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', key: 'p', bubbles: true }));
+    const beforeSwitch = blocked.attempts.length;
+    const navigations = [];
+    function recordNavigation(event) {
+      navigations.push(event.destination.url);
+      event.preventDefault();
+    }
+    game().navigation.addEventListener('navigate', recordNavigation);
+    chooseLanguage(other);
+    equal(blocked.attempts.length, beforeSwitch + 1, 'language switch attempted a fresh save');
+    equal(navigations.length, 0, 'failed save navigation attempts');
+    equal(find('#pd-language').value, lang, 'selector reverted');
+    equal(game().localStorage.getItem(preference), lang, 'language preference after failure');
+    equal(game().localStorage.getItem(key), stored, 'last good checkpoint after failure');
+    const status = find('#pd-save-status[role="status"]');
+    equal(status.checkVisibility(), true, 'visible pause status');
+    equal(status.innerText, lang === 'en'
+      ? 'Could not save this shift. Select the language again to retry, or resume playing.'
+      : 'Shift belum tersimpan. Pilih lagi bahasa untuk mencoba menyimpan, atau lanjutkan bermain.', 'retry guidance');
+    equal(find('#pd-resume').checkVisibility(), true, 'shift still paused');
+    const pending = blocked.attempts.at(-1);
+    equal(pending.run.activeSeconds > seed.run.activeSeconds, true, 'unsaved live progress');
+
+    game().navigation.removeEventListener('navigate', recordNavigation);
+    blocked.restore();
+    await waitForLoad(() => chooseLanguage(other));
+    equal(find('#pd-language').value, other, 'retry navigated');
+    equal(game().document.documentElement.lang, other, 'new document language');
+    equal(game().localStorage.getItem(preference), other, 'committed language preference');
+    const saved = JSON.parse(game().localStorage.getItem(key));
+    equal(JSON.stringify(saved.run), JSON.stringify(pending.run), 'retry saved the paused run');
+    equal(JSON.stringify(saved.pose), JSON.stringify(pending.pose), 'retry saved the paused pose');
+    equal(find('#pd-continue').textContent.trim(), (other === 'en' ? 'Continue on floor 3' : 'Lanjutkan lantai 3'), 'Continue on saved floor');
+    find('#pd-continue').click();
+    equal(find('#pd-floor').textContent, other === 'en' ? 'Floor 3' : 'Lantai 3', 'resumed floor');
+    equal(JSON.stringify(JSON.parse(game().localStorage.getItem(key)).run), JSON.stringify(saved.run), 'resumed saved progress');
+  };
+</script>

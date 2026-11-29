@@ -1,0 +1,10 @@
+#lt83-ghost-book{position:fixed;inset:0;margin:auto;width:min(42rem,94vw);max-height:90dvh;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#132722;color:#f2edda;border:1px solid #9ba78b;border-radius:.6rem;padding:0 .9rem 1rem;font:500 .88rem/1.45 system-ui,sans-serif}
+#lt83-ghost-book::backdrop{background:#071511c9}
+#lt83-ghost-book header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:1rem;background:#132722;padding:.7rem 0;z-index:1}
+#lt83-ghost-book h2,#lt83-ghost-book h3,#lt83-ghost-book p{margin:0 0 .45rem}
+#lt83-ghost-book button,#lt83-ghost-book input,#lt83-ghost-book select{min-height:44px;min-width:0;border:1px solid #879980;border-radius:.35rem;background:#29433a;color:#fff3d5;padding:.4rem .65rem;font:inherit}
+.lt83-ghost-filter{display:grid;grid-template-columns:1fr auto;gap:.4rem;margin-bottom:.8rem}
+.lt83-ghost-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.55rem}
+.lt83-ghost-list article{padding:.65rem;border:1px solid #52695c;border-radius:.4rem;overflow-wrap:anywhere}
+.lt83-ghost-list article img{display:block;max-width:100%;max-height:10rem;margin:.45rem 0;border-radius:.25rem}
+@media(max-width:350px){.lt83-ghost-filter{grid-template-columns:1fr}}

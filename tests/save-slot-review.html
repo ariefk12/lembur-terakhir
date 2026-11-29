@@ -1,0 +1,111 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Save slot confirmation</title>
+<div id="ui-root"></div>
+<iframe id="peer" title="Synthetic peer store" hidden></iframe>
+<script type="module">
+  import { createScopedStorage } from '../src/game-storage';
+  import { SaveSlotStore, slotStorageKey, SAVE_REWARDS_KEY } from '../src/save-slots';
+  import { SaveSlotsUI } from '../src/save-slots-ui';
+  import { startLocalizedGame } from '../src/full-language';
+  import { checkpoint } from './checkpoint-fixture.js';
+  import { checkSlotPreparation } from './save-slot-preparation.js';
+
+  function equal(actual, expected, label) {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) throw Error(label + ': ' + JSON.stringify(actual));
+  }
+  window.createSlotFixture = async () => {
+    await new Promise(resolve => startLocalizedGame(resolve));
+    const prefix = 'slot-review-' + crypto.randomUUID() + ':';
+    const storage = createScopedStorage(() => sessionStorage, prefix);
+    const peerStorage = createScopedStorage(() => document.querySelector('#peer').contentWindow.sessionStorage, prefix);
+    const store = new SaveSlotStore(storage), peer = new SaveSlotStore(peerStorage);
+    const calls = [];
+    const ui = new SaveSlotsUI(store, {
+      onNew(slot, overwrite, reviewed) {
+        calls.push(['new', slot, overwrite]);
+        equal(store.createNew(slot, overwrite, reviewed).ok, true, 'create reviewed slot');
+      },
+      onRecover(slot, reviewed) {
+        calls.push(['recover', slot]);
+        equal(Boolean(store.recover(slot, {}, reviewed)), true, 'recover reviewed backup');
+      },
+    });
+    function write(sanity, slot = 2) {
+      const cp = checkpoint(100); // Same run, timestamp and visible metadata for all three versions.
+      cp.game.sanity = sanity;
+      equal(peer.write(cp, slot), true, 'write synthetic progress');
+    }
+    return { ui, store, peer, storage, peerStorage, calls, write };
+  };
+  window.runTest = async () => {
+    const { ui, store, peer, storage, peerStorage, calls, write } = await window.createSlotFixture();
+    const id = 2, primary = slotStorageKey(id), backup = slotStorageKey(id, true);
+    const find = selector => document.querySelector(selector);
+    const click = selector => find(selector).click();
+    const bytes = () => [storage.getItem(primary), storage.getItem(backup)];
+    const rewards = () => [storage.getItem(SAVE_REWARDS_KEY), storage.getItem(SAVE_REWARDS_KEY + '_backup')];
+    for (const action of ['new', 'recover']) {
+      for (const changed of [primary, backup]) {
+        write(90); write(80);
+        ui.open();
+        click('[data-slot-' + action + '="2"]');
+        write(70, 3);
+        peerStorage.setItem(changed, peerStorage.getItem(slotStorageKey(3)));
+        const replacement = bytes(), before = calls.length;
+        click('[data-slot-confirm]');
+        equal(calls.length, before, action + ' stale callback after change to ' + changed);
+        equal(bytes(), replacement, 'both copies preserved');
+        equal(ui.isOpen(), true, 'still reviewing');
+        equal(Boolean(find('[data-slot-confirm]')), false, 'stale confirmation disarmed');
+        await new Promise(requestAnimationFrame);
+        equal(find('[data-slot="2"] [role="alert"]').textContent, document.documentElement.lang === 'en'
+          ? 'This slot or its backup has changed. Review the updated save and choose an action again.'
+          : 'Isi slot atau cadangannya berubah. Periksa simpanan terbaru, lalu pilih tindakan lagi.', 'review guidance');
+        click('[data-slot-' + action + '="2"]');
+        peer.claimReward('review-profile', action + changed);
+        const ledger = rewards();
+        write(65, 3); // Independent edits must not invalidate this confirmation.
+        click('[data-slot-confirm]');
+        equal(calls.length, before + 1, 'explicit confirmation accepted once');
+        if (action === 'new') equal(bytes(), [null, null], 'confirmed overwrite');
+        else equal(store.read(id).game.sanity, changed === backup ? 70 : 90, 'confirmed backup restored');
+        equal(rewards(), ledger, 'profile rewards preserved');
+        equal(store.read(3).game.sanity, 65, 'independent slot preserved');
+      }
+    }
+    write(90); write(80);
+    ui.open();
+    click('[data-slot-new="2"]');
+    const beforeCancel = bytes(), count = calls.length;
+    click('[data-slot-cancel]');
+    equal([bytes(), calls.length], [beforeCancel, count], 'cancel has no effects');
+    click('[data-slot-recover="2"]');
+    peerStorage.removeItem(backup);
+    click('[data-slot-confirm]');
+    equal([calls.length, Boolean(find('[data-slot-recover="2"]'))], [count, false], 'removed backup cannot be recovered');
+    peerStorage.removeItem(primary);
+    click('[data-slot-new="2"]');
+    equal(calls.at(-1), ['new', 2, false], 'empty slot starts without overwrite confirmation');
+
+    write(90); write(80);
+    peerStorage.setItem(primary, 'damaged primary A');
+    ui.open();
+    click('[data-slot-recover="2"]');
+    const original = store.contents(id);
+    peerStorage.setItem(primary, 'damaged primary B');
+    const beforeRecovery = bytes(), beforeCalls = calls.length;
+    equal(store.recover(id, {}, original), null, 'store refuses recovery over a changed corrupt destination');
+    click('[data-slot-confirm]');
+    equal([calls.length, bytes()], [beforeCalls, beforeRecovery], 'different corrupt bytes require fresh review');
+    const newer = checkpoint(100);
+    newer.config.playerName = 'Peer Tester';
+    equal(peer.write(newer, 3), true, 'valid replacement backup');
+    peerStorage.setItem(backup, peerStorage.getItem(slotStorageKey(3)));
+    click('[data-slot-recover="2"]');
+    equal(find('[data-slot-backup-review] [translate="no"]').textContent, 'Peer Tester', 'review names the actual backup');
+    click('[data-slot-confirm]');
+    equal(store.read(id).config.playerName, 'Peer Tester', 'confirmed recovery repairs corrupt primary');
+    await checkSlotPreparation(document.documentElement.lang);
+  };
+</script>

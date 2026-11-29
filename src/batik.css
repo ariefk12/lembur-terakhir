@@ -1,0 +1,15 @@
+#batik79-dialog,#batik79-hint{color:#fff1cf;background:#263c3ef5;border:1px solid #bc9964;border-radius:7px;font:600 14px/1.4 system-ui}
+#batik79-dialog{width:min(92vw,33rem);padding:.85rem;box-sizing:border-box;max-height:86dvh;overflow:auto;margin:auto}
+#batik79-dialog::backdrop{background:#12202160}#batik79-dialog h2{margin:0;font:600 1.3rem Georgia,serif}
+#batik79-dialog p{margin:.45em 0;overflow-wrap:anywhere}#batik79-dialog p:empty{display:none}
+#batik79-dialog canvas{width:100%;height:auto;display:block;touch-action:none;border-radius:3px}
+#batik79-dialog button,#batik79-hint button{padding:.45em .65em;min-height:42px;color:inherit;background:#334f50;border:1px solid #ac966e;border-radius:4px;font:inherit;cursor:pointer}
+#batik79-dialog button[aria-pressed=true]{background:#775739}.batik79-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:4px;margin:.4em 0}
+#batik79-hint{position:fixed;z-index:66;left:max(.4rem,env(safe-area-inset-left));top:calc(4rem + env(safe-area-inset-top));max-width:min(54vw,19rem);max-height:38dvh;overflow:auto;font-size:12px}
+#batik79-hint button{display:block;max-width:100%;min-height:32px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:0}
+#batik79-hint-body{white-space:pre-line;padding:.4rem .55rem}#batik79-hint[hidden],#batik79-hint-body[hidden]{display:none}
+body.batik79-working #lt26-hud-dock #lt-interact-prompt[style],body.batik79-working #lt-touch-interact,body:has(#batik79-hint:not([hidden])) #lt-focus-objective-peek{display:none!important}
+@media(max-height:470px){#batik79-dialog{max-height:94dvh}#batik79-dialog canvas{width:min(45vw,260px);margin:auto}#batik79-dialog button{min-height:32px}#batik79-hint{top:2.8rem}}
+.batik79-proofs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:.45em 0}.batik79-proofs[hidden]{display:none}
+#batik79-dialog .batik79-proofs button{font-size:13px;text-align:left;background:#314548}
+#batik79-dialog .batik79-proofs button[aria-pressed=true]{background:#71573e}

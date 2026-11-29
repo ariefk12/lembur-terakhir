@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lembur Terakhir — Creator Link &amp; DM Generator</title>
+  <style>
+    :root {
+      --bg: #070a0d;
+      --bg-elev: #0d1318;
+      --bg-card: #111920;
+      --bg-input: #090e13;
+      --border: #1e2d38;
+      --border-strong: #2d4352;
+      --text: #e6eef4;
+      --muted: #8ea3b3;
+      --dim: #5d7282;
+      --teal: #2dd4bf;
+      --teal-soft: rgba(45, 212, 191, 0.12);
+      --teal-border: rgba(45, 212, 191, 0.35);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.12);
+      --red-border: rgba(248, 113, 113, 0.35);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.12);
+      --ok: #34d399;
+      --radius: 12px;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background:
+        radial-gradient(900px 420px at 88% -10%, rgba(45, 212, 191, 0.08), transparent 60%),
+        radial-gradient(700px 360px at 8% 0%, rgba(248, 113, 113, 0.07), transparent 58%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--teal);
+      background: var(--teal-soft);
+      border: 1px solid var(--teal-border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 30px);
+      font-weight: 750;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .meta-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+
+    .presets-bar {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 20px;
+    }
+
+    .section-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+
+    .preset-btn {
+      appearance: none;
+      text-align: left;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--teal-border);
+      background: #142029;
+    }
+
+    .preset-btn:active {
+      transform: translateY(1px);
+    }
+
+    .preset-btn.active {
+      border-color: var(--teal);
+      background: rgba(45, 212, 191, 0.09);
+      box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.25) inset;
+    }
+
+    .preset-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 650;
+      font-size: 13.5px;
+      margin-bottom: 3px;
+    }
+
+    .preset-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--teal);
+    }
+
+    .preset-desc {
+      font-size: 12px;
+      color: var(--muted);
+      display: block;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 430px) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+
+    .card + .card {
+      margin-top: 16px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 480px) {
+      .field-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #c8d6e2;
+      margin-bottom: 6px;
+    }
+
+    .param-code {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--teal);
+      font-weight: 500;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--bg-input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-family: var(--sans);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.14);
+    }
+
+    .mono-input {
+      font-family: var(--mono) !important;
+      font-size: 13px !important;
+    }
+
+    .input-with-btn {
+      display: flex;
+      gap: 8px;
+    }
+
+    .input-with-btn input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .chip {
+      appearance: none;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .segmented {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 9px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--text);
+    }
+
+    .seg-btn.active {
+      background: var(--bg-card);
+      border-color: var(--teal-border);
+      color: var(--teal);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .toggle-row label {
+      margin: 0;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      justify-content: flex-start;
+    }
+
+    .toggle-row input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--teal);
+      cursor: pointer;
+    }
+
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 650;
+      padding: 9px 14px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--teal);
+      background: #16232d;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #1ea896, #148577);
+      border-color: #2dd4bf;
+      color: #041311;
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(180deg, #27bfa9, #189686);
+      border-color: #5eead4;
+    }
+
+    .btn-danger-soft {
+      background: var(--red-soft);
+      border-color: var(--red-border);
+      color: #fecaca;
+    }
+
+    .btn-danger-soft:hover {
+      background: rgba(248, 113, 113, 0.2);
+      border-color: var(--red);
+    }
+
+    .btn-sm {
+      padding: 7px 11px;
+      font-size: 12px;
+    }
+
+    .btn.copied {
+      background: rgba(52, 211, 153, 0.18) !important;
+      border-color: var(--ok) !important;
+      color: #a7f3d0 !important;
+    }
+
+    .url-box {
+      background: #05080b;
+      border: 1px solid var(--teal-border);
+      border-radius: 10px;
+      padding: 13px 14px;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: #99f6e4;
+      word-break: break-all;
+      line-height: 1.55;
+      min-height: 54px;
+      user-select: all;
+    }
+
+    .url-box.invalid {
+      border-color: var(--red);
+      color: #fecaca;
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .action-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .param-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .pill strong {
+      color: var(--amber);
+      font-weight: 600;
+    }
+
+    .dm-textarea {
+      min-height: 315px;
+      resize: vertical;
+      font-family: var(--sans);
+      font-size: 13.5px;
+      line-height: 1.58;
+      white-space: pre-wrap;
+    }
+
+    .hint {
+      font-size: 11.5px;
+      color: var(--dim);
+      margin-top: 5px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0b1f1b;
+      color: #a7f3d0;
+      border: 1px solid var(--ok);
+      padding: 10px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    footer {
+      margin-top: 26px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--dim);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow"><span class="dot"></span> Lembur Terakhir &middot; Commercial Launch Kit</div>
+        <h1>Creator Link &amp; Outreach DM Generator</h1>
+        <p class="subtitle">Buat link custom PT, Bos, Seed &amp; Mode + pesan DM siap tempel untuk streamer Indonesia &amp; kreator horor global.</p>
+      </div>
+      <div class="meta-badges">
+        <span class="badge">v89.0.0</span>
+        <span class="badge">100% Offline &middot; Zero Deps</span>
+        <span class="badge">DMCA-Free Pitch</span>
+      </div>
+    </header>
+
+    <section class="presets-bar" aria-label="1-Click Creator Presets">
+      <div class="section-label">
+        <span>1-Click Creator Presets</span>
+        <span style="color: var(--dim); text-transform: none; letter-spacing: 0;">Klik preset untuk isi form &amp; template DM otomatis</span>
+      </div>
+      <div class="preset-grid" id="presetGrid">
+        <button type="button" class="preset-btn active" data-preset="windah">
+          <span class="preset-title">Windah Basudara <span class="preset-tag">ID &middot; LIVE</span></span>
+          <span class="preset-desc">PT Bocil Kematian &middot; Pak Brando &middot; Seed WINDAH-01</span>
+        </button>
+        <button type="button" class="preset-btn" data-preset="miawaug">
+          <span class="preset-title">MiawAug <span class="preset-tag">ID &middot; LORE</span></span>
+          <span class="preset-desc">PT MiawAug Lembur &middot; Bang Reggie &middot; 50-Misi Cerita</span>
+        </button>
+        <button type="button" class="preset-btn" data-preset="tiktok">
+          <span class="preset-title">Kreator TikTok Horor ID <span class="preset-tag">ID &middot; SPRINT</span></span>
+          <span class="preset-desc">PT Lembur FYP &middot; Bos HRD &middot; Mode Sprint 15-detik</span>
+        </button>
+        <button type="button" class="preset-btn" data-preset="global">
+          <span class="preset-title">Global Indie Horror YouTuber <span class="preset-tag">EN &middot; GLOBAL</span></span>
+          <span class="preset-desc">Midnight Overtime Corp &middot; HR Director &middot; English Demo</span>
+        </button>
+      </div>
+    </section>
+
+    <main class="layout">
+      <!-- Left: Controls -->
+      <section class="card" aria-label="Link Parameters">
+        <div class="section-label">
+          <span>Konfigurasi Link &amp; Target</span>
+          <button type="button" class="chip" id="resetBtn">Reset</button>
+        </div>
+
+        <div class="field">
+          <label for="baseUrl">
+            <span>Base URL</span>
+            <span class="param-code">origin</span>
+          </label>
+          <input type="url" id="baseUrl" class="mono-input" value="https://lemburterakhir.id/" placeholder="https://lemburterakhir.id/" spellcheck="false" />
+          <div class="quick-chips">
+            <button type="button" class="chip" data-base="https://lemburterakhir.id/">lemburterakhir.id</button>
+            <button type="button" class="chip" data-base="https://lembur-terakhir.ariepologeek.workers.dev/">workers.dev</button>
+            <button type="button" class="chip" data-base="https://lemburterakhir.itch.io/lembur-terakhir">itch.io</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="ptInput">
+            <span>Creator / Company Name</span>
+            <span class="param-code">?pt= (maks 48)</span>
+          </label>
+          <input type="text" id="ptInput" maxlength="48" placeholder="contoh: PT Bocil Kematian" />
+        </div>
+
+        <div class="field">
+          <label for="bossInput">
+            <span>Boss Name</span>
+            <span class="param-code">?boss= (maks 48)</span>
+          </label>
+          <input type="text" id="bossInput" maxlength="48" placeholder="contoh: Pak Brando" />
+        </div>
+
+        <div class="field">
+          <label for="seedInput">
+            <span>Challenge Seed</span>
+            <span class="param-code">?seed= (UPPER, maks 24)</span>
+          </label>
+          <div class="input-with-btn">
+            <input type="text" id="seedInput" class="mono-input" maxlength="24" placeholder="contoh: WINDAH-01" />
+            <button type="button" class="btn btn-sm" id="randomSeedBtn" title="Buat seed acak">Acak</button>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div>
+            <label>
+              <span>Mode</span>
+              <span class="param-code">?mode=</span>
+            </label>
+            <div class="segmented" role="group" aria-label="Game Mode" id="modeGroup">
+              <button type="button" class="seg-btn active" data-mode="normal">normal</button>
+              <button type="button" class="seg-btn" data-mode="sprint">sprint</button>
+              <button type="button" class="seg-btn" data-mode="daily">daily</button>
+            </div>
+          </div>
+
+          <div>
+            <label>
+              <span>Language</span>
+              <span class="param-code">?lang=</span>
+            </label>
+            <div class="segmented" role="group" aria-label="Language" id="langGroup">
+              <button type="button" class="seg-btn active" data-lang="id">ID</button>
+              <button type="button" class="seg-btn" data-lang="en">EN</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div>
+            <label for="recipientInput">
+              <span>Sapaan Kreator (DM)</span>
+            </label>
+            <input type="text" id="recipientInput" maxlength="60" placeholder="Bang Brando / Kak ..." />
+          </div>
+          <div>
+            <label for="devNameInput">
+              <span>Nama Developer (DM)</span>
+            </label>
+            <input type="text" id="devNameInput" maxlength="48" placeholder="Arif / Tim Lembur Terakhir" />
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <label for="explicitDefaults">
+            <input type="checkbox" id="explicitDefaults" />
+            <span>Selalu sertakan <code>mode=normal</code> &amp; <code>lang=id</code> di URL</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Right: Outputs -->
+      <div>
+        <section class="card" aria-label="Generated URL Output">
+          <div class="section-label">
+            <span>Generated Encoded URL</span>
+            <span id="urlLength" style="color: var(--dim);">0 chars</span>
+          </div>
+
+          <div class="url-box" id="urlPreview"></div>
+
+          <div class="param-pills" id="paramPills"></div>
+
+          <div class="action-bar">
+            <div class="action-group">
+              <button type="button" class="btn btn-primary" id="copyUrlBtn">Copy URL</button>
+              <a class="btn" id="openUrlBtn" href="https://lemburterakhir.id/" target="_blank" rel="noopener noreferrer">Test Open &#8599;</a>
+            </div>
+            <span class="hint" style="margin: 0;">Diparsing otomatis oleh <code>parseUrlChallengeParams()</code></span>
+          </div>
+        </section>
+
+        <section class="card" aria-label="Ready-to-Paste DM Message">
+          <div class="section-label">
+            <span>Ready-to-Paste DM / Email Message</span>
+            <span id="dmMeta" style="color: var(--teal);">Bahasa Indonesia</span>
+          </div>
+
+          <textarea id="dmOutput" class="dm-textarea" spellcheck="false"></textarea>
+          <div class="hint" id="dmEditHint">Pesan diperbarui otomatis saat input berubah. Kamu juga bisa edit teks langsung sebelum menyalin.</div>
+
+          <div class="action-bar">
+            <div class="action-group">
+              <button type="button" class="btn btn-primary" id="copyDmBtn">Copy DM</button>
+              <button type="button" class="btn btn-sm" id="regenDmBtn">Reset Teks DM</button>
+            </div>
+            <span class="hint" id="dmCharCount" style="margin: 0;">0 chars</span>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <span>File lokal: <code>launch-kit/creator-link-generator.html</code> &mdash; simpan &amp; buka langsung di browser mana saja.</span>
+      <span>Param resmi: <code>?pt=</code> &middot; <code>?boss=</code> &middot; <code>?seed=</code> &middot; <code>?mode=normal|sprint|daily</code> &middot; <code>?lang=id|en</code></span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const PRESETS = {
+        windah: {
+          key: 'windah',
+          pt: 'PT Bocil Kematian',
+          boss: 'Pak Brando',
+          seed: 'WINDAH-01',
+          mode: 'normal',
+          lang: 'id',
+          recipient: 'Bang Brando & Tim Windah Basudara'
+        },
+        miawaug: {
+          key: 'miawaug',
+          pt: 'PT MiawAug Lembur',
+          boss: 'Bang Reggie',
+          seed: 'MIAWAUG-01',
+          mode: 'normal',
+          lang: 'id',
+          recipient: 'Bang Reggie & Tim MiawAug'
+        },
+        tiktok: {
+          key: 'tiktok',
+          pt: 'PT Lembur FYP',
+          boss: 'Bos HRD',
+          seed: 'TIKTOK-01',
+          mode: 'sprint',
+          lang: 'id',
+          recipient: 'Kak Kreator'
+        },
+        global: {
+          key: 'global',
+          pt: 'Midnight Overtime Corp',
+          boss: 'HR Director',
+          seed: 'OVERTIME-01',
+          mode: 'normal',
+          lang: 'en',
+          recipient: 'Creator / Team'
+        }
+      };
+
+      const el = {
+        baseUrl: document.getElementById('baseUrl'),
+        pt: document.getElementById('ptInput'),
+        boss: document.getElementById('bossInput'),
+        seed: document.getElementById('seedInput'),
+        recipient: document.getElementById('recipientInput'),
+        devName: document.getElementById('devNameInput'),
+        explicitDefaults: document.getElementById('explicitDefaults'),
+        urlPreview: document.getElementById('urlPreview'),
+        urlLength: document.getElementById('urlLength'),
+        paramPills: document.getElementById('paramPills'),
+        openUrlBtn: document.getElementById('openUrlBtn'),
+        copyUrlBtn: document.getElementById('copyUrlBtn'),
+        copyDmBtn: document.getElementById('copyDmBtn'),
+        regenDmBtn: document.getElementById('regenDmBtn'),
+        randomSeedBtn: document.getElementById('randomSeedBtn'),
+        resetBtn: document.getElementById('resetBtn'),
+        dmOutput: document.getElementById('dmOutput'),
+        dmMeta: document.getElementById('dmMeta'),
+        dmCharCount: document.getElementById('dmCharCount'),
+        dmEditHint: document.getElementById('dmEditHint'),
+        toast: document.getElementById('toast'),
+        presetBtns: Array.from(document.querySelectorAll('.preset-btn')),
+        modeBtns: Array.from(document.querySelectorAll('#modeGroup .seg-btn')),
+        langBtns: Array.from(document.querySelectorAll('#langGroup .seg-btn')),
+        baseChips: Array.from(document.querySelectorAll('[data-base]'))
+      };
+
+      let state = {
+        preset: 'windah',
+        mode: 'normal',
+        lang: 'id',
+        dmManuallyEdited: false
+      };
+
+      let toastTimer = null;
+
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2200);
+      }
+
+      function setButtonCopied(btn, originalLabel) {
+        btn.classList.add('copied');
+        btn.textContent = 'Copied ✓';
+        setTimeout(() => {
+          btn.classList.remove('copied');
+          btn.textContent = originalLabel;
+        }, 1600);
+      }
+
+      async function copyText(text, btn, originalLabel, toastMsg) {
+        if (!text) return;
+        let ok = false;
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            ok = true;
+          }
+        } catch (_) {
+          ok = false;
+        }
+        if (!ok) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            ok = document.execCommand('copy');
+          } catch (_) {
+            ok = false;
+          }
+          document.body.removeChild(ta);
+        }
+        if (ok) {
+          setButtonCopied(btn, originalLabel);
+          showToast(toastMsg);
+        } else {
+          showToast('Gagal copy otomatis — blok teks lalu tekan Cmd/Ctrl+C');
+        }
+      }
+
+      function normalizeBaseUrl(raw) {
+        const trimmed = (raw || '').trim();
+        if (!trimmed) return 'https://lemburterakhir.id/';
+        if (/^https?:\/\//i.test(trimmed)) return trimmed;
+        return 'https://' + trimmed;
+      }
+
+      function buildGeneratedUrl() {
+        const rawBase = normalizeBaseUrl(el.baseUrl.value);
+        let url;
+        try {
+          url = new URL(rawBase);
+        } catch (_) {
+          return { valid: false, href: 'URL dasar tidak valid — contoh: https://lemburterakhir.id/', params: [] };
+        }
+
+        const pt = el.pt.value.trim().slice(0, 48);
+        const boss = el.boss.value.trim().slice(0, 48);
+        const seed = el.seed.value.trim().toUpperCase().slice(0, 24);
+        const mode = state.mode;
+        const lang = state.lang;
+        const includeDefaults = el.explicitDefaults.checked;
+
+        const params = new URLSearchParams();
+        if (pt) params.set('pt', pt);
+        if (boss) params.set('boss', boss);
+        if (seed) params.set('seed', seed);
+        if (mode !== 'normal' || includeDefaults) params.set('mode', mode);
+        if (lang !== 'id' || includeDefaults) params.set('lang', lang);
+
+        url.search = params.toString();
+
+        const entries = [];
+        params.forEach((v, k) => entries.push([k, v]));
+        return { valid: true, href: url.toString(), params: entries, pt, boss, seed, mode, lang };
+      }
+
+      function modeLabelId(mode) {
+        if (mode === 'sprint') return 'Mode Sprint (tempo cepat, cocok buat klip/shorts!)';
+        if (mode === 'daily') return 'Mode Shift Harian (Daily Leaderboard global)';
+        return 'Mode Classic Shift (100+ anomali kantor)';
+      }
+
+      function modeLabelEn(mode) {
+        if (mode === 'sprint') return 'Sprint Mode (fast-paced, perfect for tight clips & shorts)';
+        if (mode === 'daily') return 'Daily Shift Mode (shared global Daily Leaderboard)';
+        return 'Classic Shift Mode (100+ midnight office anomalies)';
+      }
+
+      function buildDmMessage(data) {
+        const url = data.href;
+        const pt = data.pt || (data.lang === 'en' ? 'Your Company' : 'PT Lembur Terakhir');
+        const boss = data.boss || (data.lang === 'en' ? 'the Boss' : 'Bos Lembur');
+        const seed = data.seed;
+        const recipient = el.recipient.value.trim() || (data.lang === 'en' ? 'Creator' : 'Kak Kreator');
+        const dev = el.devName.value.trim() || '[Nama Developer]';
+
+        if (data.lang === 'en') {
+          const seedLine = seed
+            ? `- Custom Community Seed (${seed}) + custom company "${pt}" & boss "${boss}" so viewers can play the exact same cursed shift alongside you!\n`
+            : '';
+          return (
+`Hey ${recipient},
+
+I'm the solo indie dev behind Lembur Terakhir: The Last Overtime (v89.0.0) — a 3D first-person horror game where The Exit 8's anomaly hunting collides with Indonesian folklore on a cursed midnight office shift.
+
+I set up a custom instant browser demo link for you (~1.2 MB, zero install):
+${url}
+
+Why it's a killer video / stream pick:
+- Instant browser play (${modeLabelEn(data.mode)}) + 100% DMCA-free procedural audio (zero copyright risk on YouTube/Twitch/TikTok).
+- Real folklore counterplay: freeze the shroud-bound Pocong by snapping your gaze when its cloth tightens, read the Kuntilanak's neck-turn cue, and toss bolts to bait the Night Guard.
+- Satirical "Slip Gaji" (Paystub) receipt at the end of every shift roasting your overtime survival stats.
+${seedLine}- Full PC Edition also includes a 50-mission story campaign across 27 haunted locations (Office -> Last Bus -> Night Terminal -> Transit Hotel).
+
+Reply anytime if you'd like a free Full Edition PC key (Windows/macOS)!
+
+Best,
+${dev}
+Lembur Terakhir: The Last Overtime`
+          );
+        }
+
+        if (state.preset === 'windah') {
+          return (
+`Halo ${recipient}!
+
+Aku developer indie dari game horor kantor Indonesia "Lembur Terakhir" (v89.0.0). Karena vibes-nya pas banget sama kekacauan lembur dan chat live, aku udah buatkan LINK KHUSUS "${pt}" yang bisa langsung dibuka di browser tanpa install (~1,2 MB):
+
+👉 ${url}
+
+Kenapa ini bakal pecah banget kalau dimainin Live:
+1. Langsung main di browser (${modeLabelId(data.mode)}) atau pakai Full Edition PC (key gratis siap kirim!).
+2. Ada 100+ anomali kantor + 3 Penunggu folklor aktif: Pocong di Parkir Karyawan yang bikin panik kalau telat nengok, Kuntilanak Atrium, dan Satpam yang bisa dikecoh lempar baut.
+3. Di akhir shift langsung keluar struk "SLIP GAJI" satir lengkap sama potongan lembur & denda HRD dari ${boss} — cocok banget buat punchline bareng chat!
+${seed ? `4. Seed "${seed}" bikin penonton bisa nyobain shift terkutuk yang persis sama.\n` : ''}5. 100% Audio Prosedural Bebas DMCA — aman total buat YouTube Live & reupload klip!
+
+Kalau butuh Full Edition Key gratis (50 misi cerita + 27 wilayah + Bus/Terminal/Penginapan), tinggal balas pesan ini ya — langsung aku kirim!
+
+Gas lembur Bang, jangan sampai dipotong gaji sama ${boss}!
+
+Salam,
+${dev}
+Developer — Lembur Terakhir`
+          );
+        }
+
+        if (state.preset === 'miawaug') {
+          return (
+`Halo ${recipient},
+
+Perkenalkan, saya ${dev}, developer independen di balik "Lembur Terakhir" (v89.0.0) — game horor 3D Indonesia bertema shift lembur kantor & folklor lokal.
+
+Selain mode anomali ala The Exit 8 (100+ anomali), kami membangun kampanye cerita 50 misi "Penunggu Jam Nol" lintas 27 wilayah saling terhubung (dari misteri hilangnya nama Laras, naik Bus Terakhir, Terminal Malam, sampai Penginapan Transit) dengan mekanik counterplay nyata untuk Pocong, Kuntilanak, dan Satpam Malam — lengkap dengan Kamera Polaroid, Buku Penunggu, dan 100% audio bebas DMCA.
+
+Saya sudah siapkan link demo browser instan khusus (${pt}, ~1,2 MB tanpa install) untuk dicoba dulu:
+👉 ${url}
+
+Jika berkenan mencoba Full Edition PC-nya (Windows/macOS), saya dengan senang hati langsung mengirimkan key gratis kapan pun dibutuhkan. Terima kasih banyak atas dukungannya untuk game indie Indonesia!
+
+Salam hangat,
+${dev}
+Developer — Lembur Terakhir`
+          );
+        }
+
+        if (state.preset === 'tiktok') {
+          return (
+`Halo ${recipient}!
+
+Aku dev indie dari game horor kantor Indonesia "Lembur Terakhir" (v89.0.0) — gabungan The Exit 8 + horor lembur + folklor Indonesia (Pocong, Kuntilanak, Satpam).
+
+Aku udah buatkan link custom "${pt}" (${modeLabelId(data.mode)}) yang langsung jalan di browser HP/PC cuma ~1,2 MB tanpa download:
+👉 ${url}
+
+Cocok banget buat konten/live horor karena:
+- 100% audio prosedural BEBAS DMCA (aman buat TikTok Live, Reels & YouTube Shorts).
+- Mekanik Pocong "telat nengok = kelar" + cetak struk "Slip Gaji" potongan dari ${boss} di akhir shift yang gampang jadi punchline FYP!
+${seed ? `- Pakai seed "${seed}" biar viewers bisa ikut tantangan shift yang sama di kolom komentar.\n` : ''}- Tersedia Full Edition Key PC GRATIS (50 misi cerita + 27 wilayah) kalau mau bikin series lanjutannya.
+
+Kalau tertarik, balas aja pesan ini ya Kak — langsung aku kirimkan key gratis + press kit-nya!
+
+Salam,
+${dev}
+Developer — Lembur Terakhir`
+          );
+        }
+
+        return (
+`Halo ${recipient}!
+
+Aku developer indie dari game horor kantor Indonesia "Lembur Terakhir" (v89.0.0) — gabungan The Exit 8 + horor lembur kantor & folklor Indonesia (Pocong, Kuntilanak, Satpam Malam).
+
+Aku sudah siapkan link demo browser instan khusus untuk "${pt}" (~1,2 MB, tanpa install):
+👉 ${url}
+
+Highlight singkat:
+- ${modeLabelId(data.mode)} + 100% audio prosedural BEBAS DMCA.
+- Penunggu folklor dengan counterplay nyata + Kamera Polaroid + struk "Slip Gaji" satir dari ${boss}.
+${seed ? `- Seed khusus "${seed}" supaya penonton bisa mainkan shift terkutuk yang persis sama.\n` : ''}- Full Edition PC (Windows/macOS) berisi 50 misi cerita "Penunggu Jam Nol" lintas 27 wilayah — key gratis siap aku kirim kalau tertarik!
+
+Terima kasih banyak dan sukses terus kontennya!
+
+Salam,
+${dev}
+Developer — Lembur Terakhir`
+        );
+      }
+
+      function render(forceDmRegen) {
+        const data = buildGeneratedUrl();
+
+        el.urlPreview.textContent = data.href;
+        el.urlPreview.classList.toggle('invalid', !data.valid);
+        el.urlLength.textContent = data.valid ? `${data.href.length} chars` : 'Invalid URL';
+        el.openUrlBtn.href = data.valid ? data.href : '#';
+        el.openUrlBtn.style.pointerEvents = data.valid ? 'auto' : 'none';
+        el.openUrlBtn.style.opacity = data.valid ? '1' : '0.5';
+
+        el.paramPills.innerHTML = '';
+        if (data.valid && data.params.length > 0) {
+          data.params.forEach(([k, v]) => {
+            const pill = document.createElement('span');
+            pill.className = 'pill';
+            pill.innerHTML = `<strong>${escapeHtml(k)}</strong>=${escapeHtml(v)}`;
+            el.paramPills.appendChild(pill);
+          });
+        } else if (data.valid) {
+          const pill = document.createElement('span');
+          pill.className = 'pill';
+          pill.textContent = 'Default demo URL (tanpa query param)';
+          el.paramPills.appendChild(pill);
+        }
+
+        el.dmMeta.textContent = state.lang === 'en' ? 'English Outreach DM' : 'Bahasa Indonesia DM';
+
+        if (!state.dmManuallyEdited || forceDmRegen) {
+          el.dmOutput.value = buildDmMessage(data);
+          state.dmManuallyEdited = false;
+          el.dmEditHint.textContent = 'Pesan diperbarui otomatis saat input berubah. Kamu juga bisa edit teks langsung sebelum menyalin.';
+        }
+        el.dmCharCount.textContent = `${el.dmOutput.value.length} chars`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        el.modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+      }
+
+      function setLang(lang) {
+        state.lang = lang;
+        el.langBtns.forEach((b) => b.classList.toggle('active', b.dataset.lang === lang));
+      }
+
+      function applyPreset(key) {
+        const p = PRESETS[key];
+        if (!p) return;
+        state.preset = key;
+        state.dmManuallyEdited = false;
+        el.pt.value = p.pt;
+        el.boss.value = p.boss;
+        el.seed.value = p.seed;
+        el.recipient.value = p.recipient;
+        setMode(p.mode);
+        setLang(p.lang);
+        el.presetBtns.forEach((b) => b.classList.toggle('active', b.dataset.preset === key));
+        render(true);
+      }
+
+      function generateRandomSeed() {
+        const words = ['LEMBUR', 'JAMNOL', 'POCONG', 'ATRIUM', 'SLIP', 'SHIFT', 'ABSEN', 'LARAS'];
+        const w = words[Math.floor(Math.random() * words.length)];
+        const n = String(Math.floor(10 + Math.random() * 90));
+        return `${w}-${n}`;
+      }
+
+      // Event bindings
+      el.presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+      });
+
+      el.modeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setMode(btn.dataset.mode);
+          render(false);
+        });
+      });
+
+      el.langBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setLang(btn.dataset.lang);
+          state.dmManuallyEdited = false;
+          render(true);
+        });
+      });
+
+      el.baseChips.forEach((chip) => {
+        chip.addEventListener('click', () => {
+          el.baseUrl.value = chip.dataset.base;
+          render(false);
+        });
+      });
+
+      [el.baseUrl, el.pt, el.boss, el.seed, el.recipient, el.devName, el.explicitDefaults].forEach((input) => {
+        input.addEventListener('input', () => {
+          if (input === el.seed) {
+            const pos = el.seed.selectionStart;
+            el.seed.value = el.seed.value.toUpperCase();
+            if (typeof pos === 'number') el.seed.setSelectionRange(pos, pos);
+          }
+          render(false);
+        });
+        input.addEventListener('change', () => render(false));
+      });
+
+      el.dmOutput.addEventListener('input', () => {
+        state.dmManuallyEdited = true;
+        el.dmCharCount.textContent = `${el.dmOutput.value.length} chars`;
+        el.dmEditHint.textContent = 'Mode edit manual aktif — klik "Reset Teks DM" untuk sinkron ulang ke template otomatis.';
+      });
+
+      el.randomSeedBtn.addEventListener('click', () => {
+        el.seed.value = generateRandomSeed();
+        render(false);
+      });
+
+      el.regenDmBtn.addEventListener('click', () => {
+        state.dmManuallyEdited = false;
+        render(true);
+        showToast('Teks DM disinkronkan ulang');
+      });
+
+      el.resetBtn.addEventListener('click', () => {
+        el.baseUrl.value = 'https://lemburterakhir.id/';
+        el.pt.value = '';
+        el.boss.value = '';
+        el.seed.value = '';
+        el.recipient.value = '';
+        el.explicitDefaults.checked = false;
+        state.preset = 'custom';
+        state.dmManuallyEdited = false;
+        el.presetBtns.forEach((b) => b.classList.remove('active'));
+        setMode('normal');
+        setLang('id');
+        render(true);
+      });
+
+      el.copyUrlBtn.addEventListener('click', () => {
+        const data = buildGeneratedUrl();
+        if (!data.valid) {
+          showToast('Perbaiki Base URL terlebih dahulu');
+          return;
+        }
+        copyText(data.href, el.copyUrlBtn, 'Copy URL', 'URL berhasil disalin ke clipboard!');
+      });
+
+      el.copyDmBtn.addEventListener('click', () => {
+        copyText(el.dmOutput.value, el.copyDmBtn, 'Copy DM', 'Pesan DM siap tempel berhasil disalin!');
+      });
+
+      // Initialize with Windah Basudara preset on default base URL
+      applyPreset('windah');
+    })();
+  </script>
+</body>
+</html>

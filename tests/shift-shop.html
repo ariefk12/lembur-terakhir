@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>In-shift canteen</title>
+<base href="/">
+<link rel="stylesheet" href="/src/style.css">
+<div id="game-container">
+  <canvas id="game-canvas"></canvas><div id="vhs-overlay"></div><div id="uv-vignette"></div>
+  <div id="sanity-vignette"></div><div id="camera-flash-overlay"></div><div id="ui-root"></div>
+</div>
+<script type="module">
+  import { createScopedStorage } from '/src/game-storage';
+  Object.defineProperty(window, 'localStorage', { value: createScopedStorage(() => sessionStorage, crypto.randomUUID() + ':') });
+</script>
+<script type="module">
+  import { gameStorage } from '/src/game-storage';
+  import { checkpointProfileStamp } from '/src/checkpoint';
+  import { SaveSlotStore } from '/src/save-slots';
+  import { checkpoint, profile } from '/tests/checkpoint-fixture.js';
+
+  const player = { ...profile, walletRp: 16000, totalWins: 0, totalFloorsCleared: 0, emergencyLoanClaimed: false };
+  const profileKey = 'lembur_terakhir_player_profile_v3';
+  gameStorage.setItem(profileKey, JSON.stringify(player));
+  const store = new SaveSlotStore(gameStorage);
+  const machine = { x: -6.7, z: 6.2, yaw: Math.PI / 2 }, lift = { x: 0, z: -7.5, yaw: 0 };
+  const oldSave = checkpoint(100, 3); // Predates the optional free-water checkpoint extra.
+  oldSave.profileStamp = checkpointProfileStamp(player);
+  Object.assign(oldSave.game, { playerPos: machine, caffeine: 30, sanity: 40, overtimeBonusRp: player.walletRp, taskCompleted: true });
+  if (!store.write(oldSave)) throw Error('Could not seed canteen checkpoint');
+
+  async function until(read, label) {
+    const deadline = performance.now() + 5000;
+    while (!read()) {
+      if (performance.now() > deadline) throw Error('Waiting for ' + label + ', current target: ' + document.querySelector('#lt-interact-label')?.textContent);
+      await new Promise(requestAnimationFrame);
+    }
+    return read();
+  }
+  const visible = s => until(() => document.querySelector(s)?.checkVisibility() && document.querySelector(s), s);
+  const click = async s => (await visible(s)).click();
+  window.canteen = {
+    async resume() { await click('#lt-session-continue'); await click('#lt-session-resume'); },
+    async home() { await click('#lt-session-pause'); await click('#lt-session-menu'); await visible('#lt-session-continue'); },
+    async interact(where) {
+      const label = where === 'lift' ? /lift|elevator/i : /vending machine/i;
+      await until(() => document.querySelector('#lt-interact-btn')?.checkVisibility() && label.test(document.querySelector('#lt-interact-label')?.textContent), where);
+      await click('#lt-interact-btn');
+      if (where === 'lift') await until(() => store.read()?.game.floor === 2, 'saved floor 2');
+      else await visible('[data-shop-item="air_galon"]');
+    },
+    positionAt(where) { // Place only the synthetic saved player, while on Home.
+      const cp = store.read();
+      cp.game.playerPos = where === 'lift' ? lift : machine;
+      if (!store.write(cp)) throw Error('Could not position synthetic player');
+    },
+    saved() {
+      const cp = store.read();
+      return [cp.game.floor, cp.extras.freeWaterUsedOnFloor, cp.game.vendingUsedOnFloor, cp.game.overtimeBonusRp, JSON.parse(gameStorage.getItem(profileKey)).walletRp];
+    },
+  };
+</script>
+<script type="module" src="/src/main.ts"></script>
+</html>

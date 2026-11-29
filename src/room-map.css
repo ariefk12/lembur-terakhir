@@ -1,0 +1,118 @@
+.lt-room-map-toggle {
+  display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%; margin-top:5px;
+  padding:6px 8px; border:1px solid #537967; border-radius:4px; color:#dae7cf; background:#18302b;
+  font:700 11px/1.3 'Courier New',monospace; text-align:left; cursor:pointer; pointer-events:auto;
+}
+.lt-room-map-toggle[hidden], #lt-map-search-panel[hidden] {display:none}
+.lt-room-map-toggle span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.lt-room-map-toggle kbd {padding:2px 4px; border:1px solid #749884; border-radius:3px; font:inherit}
+.lt-room-map-overlay {
+  position:absolute; inset:0; z-index:103; display:grid; place-items:center; pointer-events:auto;
+  padding:max(10px,var(--safe-top,0px)) max(10px,var(--safe-right,0px)) max(10px,var(--safe-bottom,0px)) max(10px,var(--safe-left,0px));
+  box-sizing:border-box; background:rgba(3,11,10,.85); backdrop-filter:blur(4px);
+}
+.lt-room-map-panel {
+  display:flex; flex-direction:column; box-sizing:border-box; width:min(780px,100%); max-height:100%; min-height:0; overflow:hidden;
+  border:1px solid #5e8171; border-radius:12px; background:#11241e; color:#deebdc;
+  box-shadow:0 18px 72px #0009; font:14px/1.5 'Space Grotesk',system-ui,sans-serif;
+}
+.lt-room-map-panel * {box-sizing:border-box}
+.lt-room-map-panel>header {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 18px;
+  flex:none; background:#1a352b; border-bottom:1px solid #405b4e;
+}
+.lt-room-map-panel h2 {margin:0; color:#f4efdb; font:700 24px/1.15 'Space Grotesk',system-ui,sans-serif}
+.lt-room-map-panel .lt-map-location {margin:4px 0 0; font-size:13px; line-height:1.35; color:#b9d3c3}
+.lt-map-location i,.lt-map-controls [data-map-action=player] i {
+  display:inline-block; width:8px; height:8px; margin-right:4px; border:1px solid #d5fffe; border-radius:50%; background:#85dfe4;
+}
+.lt-room-map-content {padding:12px 18px 16px; overflow:auto; min-height:0; overscroll-behavior:contain; -webkit-overflow-scrolling:touch}
+.lt-room-map-panel :is(button,select,input) {
+  min-height:44px; padding:7px 12px; border:1px solid #517663; border-radius:6px;
+  background:#203b30; color:#edf1e3; line-height:1.25; font-family:inherit; font-size:14px; font-weight:600;
+}
+.lt-room-map-panel :is(button,select,summary) {cursor:pointer}
+.lt-room-map-panel :is(button,select):hover {border-color:#bad2b3}
+.lt-room-map-panel :is(button,input,select,svg,summary):focus-visible {outline:2px solid #e9cb84; outline-offset:-2px}
+.lt-room-map-panel button:disabled {opacity:.45; cursor:default}
+.lt-room-map-panel [data-room-map-close] {width:44px; flex:none; background:#193027; font-size:18px}
+.lt-map-directory {display:flex; align-items:stretch; gap:8px; margin-bottom:8px}
+.lt-map-directory label {
+  display:flex; align-items:center; flex:1; min-width:0; gap:8px; border:1px solid #52755f; border-radius:6px; background:#1b322b;
+}
+.lt-map-directory label>span {padding-left:12px; color:#a9c4b3; font-size:12px}
+.lt-map-directory select {flex:1; min-width:0; width:100%; border:0; background:transparent; color-scheme:dark; padding-left:2px}
+.lt-map-directory option,.lt-map-directory optgroup {background:#1d342b; color:#f4f3e5}
+#lt-map-search-panel {margin:0 0 10px}
+#lt-map-search-panel input {display:block; width:100%; background:#0b1b16; font-size:16px}
+[data-map-results] {max-height:min(33dvh,220px); overflow:auto}
+[data-map-results] button {display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; margin:3px 0; text-align:left}
+[data-map-results] small {font-size:12px; color:#b0cbb9; text-align:right}
+[data-map-results] p {margin:5px; font-size:13px}
+.lt-room-map-drawing {position:relative; overflow:hidden; border:1px solid #49695d; border-radius:7px; background:#0b1b17}
+.lt-room-map-drawing svg {
+  display:block; width:100%; height:clamp(225px,44dvh,425px); touch-action:none; user-select:none; -webkit-user-select:none; cursor:grab;
+}
+.lt-room-map-drawing svg.is-dragging,.lt-room-map-drawing svg.is-dragging * {cursor:grabbing}
+.lt-room-map-drawing :is([data-room-select],[data-chalk-door],[data-map-action]) {cursor:pointer}
+.lt-map-label text {
+  text-anchor:middle; font:600 13px/1 'Courier New',monospace; fill:#f3f0df; stroke:#1b3028;
+  stroke-width:3px; stroke-linejoin:round; paint-order:stroke;
+}
+.lt-map-north,.lt-map-ruler {
+  position:absolute; pointer-events:none; border-radius:3px; background:#0c1d19e8; color:#d3e3cf;
+  font:700 11px/1.25 'Courier New',monospace;
+}
+.lt-map-north {top:7px; right:7px; padding:3px 5px}
+.lt-map-ruler {display:flex; align-items:center; gap:5px; left:7px; bottom:6px; padding:3px 5px}
+.lt-map-ruler span {display:inline-block; height:5px; border:1px solid #d3e3cf; border-top:0}
+.lt-map-controls {display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr) 46px 46px; gap:6px; margin:7px 0 10px}
+.lt-map-controls button {display:flex; align-items:center; justify-content:center; gap:4px; padding:4px}
+.lt-map-controls button b,.lt-map-next>b {color:#f0cb7e}
+.lt-map-controls :is([data-map-action=in],[data-map-action=out]) {font-size:23px; line-height:1}
+.lt-map-next {
+  display:flex; align-items:center; gap:11px; width:100%; text-align:left;
+  border-color:#847348!important; background:#302e23!important;
+}
+.lt-map-next>span:nth-child(2) {flex:1}
+.lt-map-next small,.lt-map-next strong {display:block}
+.lt-map-next small,.lt-room-map-kicker {color:#c7c6a5; font-size:12px}
+.lt-room-map-details {padding:12px 0}
+.lt-room-map-details h3 {font-size:19px; line-height:1.25; margin:2px 0 8px; color:#f0edd9}
+.lt-room-map-details p {margin:6px 0}
+.lt-room-route-actions,.lt-chalk-buttons,.lt-room-map-door-legend {display:flex; flex-wrap:wrap; gap:6px}
+.lt-room-route-actions [aria-pressed=true],.lt-room-map-panel button[aria-pressed=true] {background:#405642; border-color:#baad7b}
+.lt-room-map-panel summary {padding:11px 2px; font-size:14px; font-weight:600; min-height:44px}
+[data-map-info]>details {border-top:1px solid #3d5548}
+.lt-room-map-room-list {display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:6px; margin-bottom:10px}
+.lt-room-map-room-list button {text-align:left; font-size:13px}
+.lt-room-map-room-list small {color:#ddc58c; font-family:monospace}
+.lt-room-map-door-legend {gap:5px 12px; font-size:13px; margin:5px 0}
+.lt-room-map-door-legend i {display:inline-block; vertical-align:middle; width:13px; height:3px; margin-right:5px; background:#c28e75}
+.lt-room-map-door-legend .is-open {background:#a3cead}
+.lt-room-map-door-legend .is-moving {background:#dece87}
+.lt-chalk-editor h4 {margin:14px 0 5px}
+.lt-chalk-editor label,.lt-chalk-editor input {display:block; width:100%; margin:7px 0}
+.lt-chalk-editor input {background:#10281f; font-size:16px}
+@media(max-width:600px) {
+  .lt-room-map-overlay {padding-left:max(5px,var(--safe-left,0px)); padding-right:max(5px,var(--safe-right,0px))}
+  .lt-room-map-panel>header {padding:9px 12px}
+  .lt-room-map-panel h2 {font-size:21px}
+  .lt-room-map-content {padding:9px 9px 12px}
+  .lt-map-directory label>span {padding-left:8px}
+}
+@media(max-height:440px) {
+  .lt-room-map-panel>header {padding:4px 12px}
+  .lt-room-map-panel h2 {font-size:18px}
+  .lt-room-map-drawing svg {height:clamp(132px,44dvh,192px)}
+  .lt-room-map-content {padding-top:6px}
+}
+
+@media(max-width:380px) {
+  .lt-map-directory label>span {display:none}
+  .lt-map-directory select {padding-left:10px}
+}
+
+.lt-local-scale {display:flex; align-items:center; gap:8px; margin:8px 0; font-size:13px; color:#c5d9c9}
+.lt-local-scale select {flex:1; min-width:0; min-height:44px; padding:4px 8px; background:#20392f; color:#e6eedc; border:1px solid #65836d; border-radius:5px; font:inherit}
+[data-local-map-view][hidden] {display:none}
