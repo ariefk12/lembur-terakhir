@@ -10,7 +10,7 @@ export const COMMERCIAL = {
   publicHost: env.VITE_PUBLIC_HOST || 'lemburterakhir.id',
   publicUrl: env.VITE_PUBLIC_URL || 'https://lemburterakhir.id/',
   lynkBuyUrl: env.VITE_LYNK_BUY_URL || 'https://lynk.id/ariefk12/goxevze1g4xx',
-  itchUrl: env.VITE_ITCH_URL || 'https://ariefk12.itch.io/lembur-terakhir-the-last-overtime-demo',
+  itchUrl: env.VITE_ITCH_URL || 'https://ariefk12.itch.io/lembur-terakhir',
   steamWishlistUrl: env.VITE_STEAM_URL || 'https://store.steampowered.com/search/?term=Lembur+Terakhir',
   trakteerUrl: env.VITE_TRAKTEER_URL || 'https://trakteer.id/lemburterakhir',
   androidUrl: env.VITE_ANDROID_URL || 'https://play.google.com/store/search?q=Lembur+Terakhir&c=apps',
