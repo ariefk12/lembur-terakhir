@@ -45,7 +45,8 @@ import {PlanetUI} from './planet-ui';
 import {line as planetLine,type Copy as PlanetCopy} from './planet-script';
 import {planetDoors,sites as planetSites,inPlanet,ground as planetHeight,type Site as PlanetSite} from './planet-layout';
 import {act as planetAct,choices as planetChoices,available as planetAvailable,gate as planetGate,objective as planetObjective,tick as tickPlanet,safeLanding,type Result as PlanetResult} from './planet-case';
-import {displayText, text} from './language';
+import {displayText, text, language} from './language';
+import { PlaytestRecorder, playtestRequested } from './playtest-recorder';
 import type {buildFlats} from './flats-world';
 import {FlatsUI} from './flats-ui';
 import {line as flatsLine,type Copy as FlatsCopy} from './flats-script';
@@ -213,7 +214,14 @@ import { FirstPersonControls } from './controls';
 import { buildOfficeWorld } from './world';
 import { ANOMALIES, getRandomAnomaly } from './anomalies';
 import { GameUI, UICallbacks } from './ui';
-import { OfficeVisuals } from './visuals';
+import { OfficeVisuals, type ChapterGrade } from './visuals';
+import { flashlightRig } from './flashlight-rig';
+import { installMaterialDetail, setMaterialDetailQuality } from './material-detail';
+import { Soundscape, type SoundscapeChapter } from './soundscape';
+import { CinematicSettingsUI } from './cinematic-settings';
+import { HudCalm } from './hud-calm';
+import { EvidenceInspect } from './evidence-inspect';
+import { ChapterTitleCard, titleCardContent, type TitleCardChapter } from './chapter-title-card';
 import {
   CrewId, TeamStationId, CREW_MEMBERS, TEAM_STATIONS, createTeamState,
   beginTeamFloor, acceptTeamRequest, completeTeamStation, claimTeamReward,
@@ -455,6 +463,15 @@ class LemburTerakhirGame {
   private westActionsUsedOnFloor: string[] = [];
   private campusPatrol: CampusStationId[] = [];
   private horrorFearPulse = 0;
+  /** 0..1 dread shared by the post effects, flashlight flicker and soundscape. */
+  private dread = 0;
+  private soundscape!: Soundscape;
+  private cinematicSettings!: CinematicSettingsUI;
+  private titleCard!: ChapterTitleCard;
+  private homeCameraTime = 0;
+  private hudCalm!: HudCalm;
+  /** Opt-in (?playtest=1), device-local first-minutes recorder for the v90 playtest kit. */
+  private playtest: PlaytestRecorder | null = null;
   private tiktokLive: TikTokLiveBridge;
   private episode = createEpisode();
   private outdoor=createOutdoor();
@@ -582,6 +599,8 @@ class LemburTerakhirGame {
   private chapterLoadingUI = new ChapterLoadingUI();
 
   constructor() {
+    // Before any material compiles: procedural wear for every lit surface (see material-detail.ts).
+    installMaterialDetail();
     this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
@@ -612,6 +631,9 @@ class LemburTerakhirGame {
 
     this.clock = new THREE.Clock();
     this.audio = new ProceduralAudio();
+    this.soundscape = new Soundscape(this.audio);
+    // Soft lightning in the grade is followed by distant thunder on the ambient channel.
+    this.visuals.setLightningListener(strength => this.soundscape.thunder(strength));
 
     this.parseUrlChallengeParams();
     this.profile = this.loadPlayerProfile();
@@ -645,6 +667,7 @@ class LemburTerakhirGame {
       {
         onInteract: (target) => {
           target.onInteract();
+          this.controls?.addImpulse(0.8);
         },
         onCourtTap:side=>{
           if(!this.episode?.enabled||!this.episode.rally.playing||!this.canEnableControls('playing'))return false;
@@ -1053,6 +1076,12 @@ class LemburTerakhirGame {
       message => this.ui.showToast(message, 5000));
     this.comfortUI = new ComfortUI({ onChange: settings => this.applyComfort(settings) });
     this.applyComfort(this.comfortUI.getSettings());
+    this.cinematicSettings = new CinematicSettingsUI(prefs => this.visuals.setPostFx(prefs));
+    this.visuals.setPostFx(this.cinematicSettings.getPrefs());
+    this.titleCard = new ChapterTitleCard();
+    this.hudCalm = new HudCalm();
+    if (playtestRequested()) this.playtest = new PlaytestRecorder(language);
+    new EvidenceInspect(() => { this.audio.playPaper(); });
     this.audio.setCaptionListener(caption => this.comfortUI.showCaption(caption));
     this.fieldUI = new FieldPuzzlesUI({ onModalChange: open => this.handleCrewModalChange(open) });
     this.shiftShopUI = new ShiftShopUI();
@@ -1768,6 +1797,7 @@ class LemburTerakhirGame {
     this.renderer.setPixelRatio(this.adaptive.setQuality(quality, dpr));
     this.renderer.shadowMap.needsUpdate = true;
     this.visuals.setQuality(quality);
+    setMaterialDetailQuality(quality, [this.scene, this.hotelWorld?.scene, this.busWorld?.scene, this.terminalWorld?.scene, this.baggageWorld?.scene, this.finale?.scene]);
     this.controls?.setGraphicsQuality(quality);
     this.world?.setGraphicsQuality?.(quality);
     this.nightwatchWorld?.setQuality(quality);
@@ -3220,23 +3250,24 @@ class LemburTerakhirGame {
     }
     this.ui.updateHUD(this.state, this.config);
   }
-  private disposeDetachedChapterWorlds(): void {
-    if (this.hotelWorld) {
+  /** Free chapter scenes that the next shift will not use. `keep` is the chapter a new slot is about to enter. */
+  private disposeDetachedChapterWorlds(keep: LoadableChapter | null = null): void {
+    if (this.hotelWorld && keep !== 'hotel') {
       this.hotelWorld.reset();
       disposeObject3D(this.hotelWorld.scene);
       this.hotelWorld = undefined as unknown as typeof this.hotelWorld;
     }
-    if (this.baggageWorld) {
+    if (this.baggageWorld && keep !== 'baggage') {
       this.baggageWorld.reset();
       disposeObject3D(this.baggageWorld.scene);
       this.baggageWorld = undefined as unknown as typeof this.baggageWorld;
     }
-    if (this.terminalWorld) {
+    if (this.terminalWorld && keep !== 'terminal') {
       this.terminalWorld.reset();
       disposeObject3D(this.terminalWorld.scene);
       this.terminalWorld = undefined as unknown as typeof this.terminalWorld;
     }
-    if (this.busWorld) {
+    if (this.busWorld && keep !== 'bus') {
       this.busWorld.reset();
       disposeObject3D(this.busWorld.scene);
       this.busWorld = undefined as unknown as typeof this.busWorld;
@@ -3254,7 +3285,9 @@ class LemburTerakhirGame {
     this.baggage=null;this.baggageSpatial?.stopAll();document.body.classList.remove('is-baggage26');
     this.terminalUI?.reset();this.terminal=null;document.body.classList.remove('is-terminal23');
     this.busUI?.reset();this.bus=null;this.replayRun=null;this.replayNoiseAt=-100;document.body.classList.remove('is-bus22');
-    this.disposeDetachedChapterWorlds();
+    // startInSlot loads the chosen chapter's world before calling startGame; keep that one alive.
+    this.disposeDetachedChapterWorlds(this.pendingHotel ? 'hotel' : this.pendingBaggage ? 'baggage'
+      : this.pendingTerminal ? 'terminal' : this.pendingBus ? 'bus' : null);
     if (IS_DEMO) customConfig = { ...customConfig, gameMode: 'sprint', challengeSeed: DEMO_SEED, activePerks: [] };
     this.sessionPaused = false; this.uiOverlayOpen = false; this.pendingPauseReason = null;
     this.sessionUI?.closePause(); this.syncSessionClocksPaused(); this.audio.setSessionPaused(false);
@@ -3600,6 +3633,7 @@ class LemburTerakhirGame {
       fearPulse,
       blackout,
       reducedEffects: this.reducedEffects,
+      tension: this.dread,
     });
     this.visuals.updateTime?.(elapsed);
   }
@@ -7727,6 +7761,19 @@ class LemburTerakhirGame {
     if(this.graphicsRecovery?.isLost())return;
     const dt = Math.min(this.frameDelta, 0.1);
     const live = !this.loadingChapter && !this.sessionPaused && !this.uiOverlayOpen && !document.hidden && ['playing','finale'].includes(this.state.phase) && !this.isTransitioningFloor;
+    this.updateDread(dt, live);
+    this.updateTitleCard(live);
+    this.hudCalm.update(dt, { live: live && this.state.phase === 'playing', moving: this.controls.isMoving(), dread: this.dread, reduced: this.reducedEffects });
+    if (this.playtest) {
+      const p = this.controls.getPlayerPos();
+      this.playtest.update(dt, { live: live && this.state.phase === 'playing' && this.episode.enabled && !this.bus?.active && !this.terminal?.active && !this.hotel?.active && !this.baggage?.active,
+        room: getRoomAt(p.x, p.z), moving: this.controls.isMoving(), registerRead: this.episode.register, paused: this.sessionPaused,
+        hudCalm: document.body.classList.contains('lt-hud-calm'), dread: this.dread });
+    }
+    this.soundscape.update(dt, { active: (live || this.state.phase === 'start' || this.state.phase === 'conversation') && !this.sessionPaused && !document.hidden && !this.loadingChapter,
+      chapter: this.soundscapeChapter(live), tension: this.dread, camera: this.camera,
+      scene: this.hotel?.active ? this.hotelWorld?.scene : this.baggage?.active ? this.baggageWorld?.scene : this.terminal?.active ? this.terminalWorld?.scene
+        : this.bus?.active ? this.busWorld?.scene : this.state.phase === 'finale' ? this.finale.scene : this.scene });
     const ghost=live && this.state.phase==='playing'
       ? this.world.props.anomalyContainer.children.filter(child=>child.userData.isGhostEncounter).sort((a,b)=>a.position.distanceToSquared(this.camera.position)-b.position.distanceToSquared(this.camera.position)).find(child=>!this.episode.enabled||(!this.episode.photos.includes(child.name)&&child.position.distanceTo(this.camera.position)<12)) : undefined;
     if(ghost){
@@ -8206,13 +8253,7 @@ class LemburTerakhirGame {
       }
       this.world.updateWorld(dt, elapsed);
     } else if (this.state.phase === 'start') {
-      const orbitAngle = this.reducedEffects ? 0 : elapsed * 0.18;
-      this.camera.position.set(
-        Math.sin(orbitAngle) * 3.8,
-        2.1,
-        Math.cos(orbitAngle) * 3.8
-      );
-      this.camera.lookAt(0, 1.3, 0);
+      this.updateHomeCamera(dt);
       this.world.updateWorld(dt, elapsed);
     }
 
@@ -8256,8 +8297,89 @@ class LemburTerakhirGame {
     this.renderScene(elapsed);
   }
 
+  /** Slow, hand-held drift through the dark office behind the home menu (static with reduced effects). */
+  private updateHomeCamera(dt: number): void {
+    this.homeCameraTime += this.reducedEffects ? 0 : dt;
+    const t = this.homeCameraTime;
+    const angle = 0.55 + Math.sin(t * 0.045) * 0.75;
+    const radius = 4.1 + Math.sin(t * 0.031) * 0.45;
+    const handX = Math.sin(t * 0.9) * 0.012 + Math.sin(t * 2.3) * 0.004;
+    const handY = Math.sin(t * 1.3) * 0.01 + Math.sin(t * 0.37) * 0.02;
+    this.camera.position.set(Math.sin(angle) * radius + handX, 1.72 + handY, Math.cos(angle) * radius);
+    this.camera.lookAt(Math.sin(t * 0.06) * 1.4, 1.32 + Math.sin(t * 0.11) * 0.08, -1.2);
+    this.controls?.syncFlashlightToCamera();
+  }
+
+  private currentGrade(): ChapterGrade {
+    if (this.hotel?.active) return 'hotel';
+    if (this.baggage?.active) return 'baggage';
+    if (this.terminal?.active) return 'terminal';
+    if (this.bus?.active) return 'bus';
+    if (this.state.phase === 'finale') return 'finale';
+    if (this.state.phase === 'start') return 'home';
+    return 'office';
+  }
+
+  /** Nearest threat distance across the office ghosts and the travelling chapters' wardens. */
+  private nearestThreatDistance(): number {
+    const eye = this.camera.position;
+    let best = Infinity;
+    const consider = (object: THREE.Object3D | undefined) => {
+      if (!object?.visible || object.userData.photoVisible === false || object.userData.guideHidden) return;
+      object.getWorldPosition(this.tmpThreat);
+      best = Math.min(best, Math.hypot(this.tmpThreat.x - eye.x, this.tmpThreat.z - eye.z));
+    };
+    if (this.bus?.active) consider(this.busWorld?.props['bus_kondektur']);
+    else if (this.baggage?.active) consider(this.baggageWorld?.props['baggage_penunggu26']);
+    else if (!this.hotel?.active && !this.terminal?.active) {
+      for (const child of this.world.props.anomalyContainer.children) if (child.userData.isGhostEncounter) consider(child);
+    }
+    return best;
+  }
+  private tmpThreat = new THREE.Vector3();
+
+  private updateDread(dt: number, live: boolean): void {
+    let target = 0;
+    if (live && ['playing', 'finale'].includes(this.state.phase)) {
+      const d = this.nearestThreatDistance();
+      const proximity = Number.isFinite(d) ? Math.pow(THREE.MathUtils.clamp((13 - d) / 10.5, 0, 1), 1.25) : 0;
+      const horror = this.episode.enabled ? this.episodeHorror.getSummary() : null;
+      target = Math.max(
+        proximity,
+        this.nightwatch.threat.mode === 'chase' ? 0.85 : 0,
+        this.state.sidakActive ? 0.6 : 0,
+        this.horrorFearPulse * 0.8,
+        horror && (horror.phase === 'warning' || horror.phase === 'hunt') ? horror.strength * 0.75 : 0,
+        this.episode.enabled && this.episodeDanger() ? 0.7 : 0,
+        THREE.MathUtils.clamp((55 - this.state.sanity) / 55, 0, 1) * 0.45,
+      );
+    }
+    this.dread += (target - this.dread) * (1 - Math.exp(-dt * (target > this.dread ? 3 : 1.2)));
+    flashlightRig.setInstability(this.reducedEffects ? 0 : Math.max(0, (this.dread - 0.35) / 0.65));
+  }
+
+  private soundscapeChapter(live: boolean): SoundscapeChapter {
+    if (this.state.phase === 'start') return 'home';
+    if (!live && this.state.phase !== 'conversation') return 'silent';
+    return this.currentGrade() as SoundscapeChapter;
+  }
+
+  private updateTitleCard(live: boolean): void {
+    if (this.state.phase === 'start') { this.titleCard.reset(); return; }
+    // Pausing or opening a menu ends the card at once so it never sits over a dialog.
+    if (!live || this.state.phase !== 'playing') { this.titleCard.hide(); return; }
+    const chapter = this.currentGrade() as TitleCardChapter;
+    const key = chapter + ':' + this.runId;
+    if (this.titleCard.show(titleCardContent(chapter, { episode: this.episode.enabled, time: this.state.timeString || '23:00' }),
+      { reduced: this.reducedEffects, key })) this.soundscape.duck(3.2);
+  }
+
   private renderScene(elapsed: number, force = false): void {
     if(this.graphicsRecovery?.isLost())return;
+    const grade = this.currentGrade();
+    this.visuals.setGrade(grade);
+    const flashlightVisible = grade === 'home' || ['playing', 'conversation', 'minigame', 'finale'].includes(this.state.phase);
+    this.visuals.setFlashlight({ mode: flashlightVisible ? (grade === 'home' ? 'normal' : this.state.flashlightMode) : 'off' });
     this.graphicsRecovery?.attachSettings();
     if (['playing', 'conversation', 'minigame'].includes(this.state.phase)) {
       if (this.hotel?.active) {

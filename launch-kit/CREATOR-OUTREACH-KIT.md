@@ -1,4 +1,4 @@
-# Creator Outreach Kit, Trailer Script & Press Fact Sheet — *Lembur Terakhir* (`v89.0.0`)
+# Creator Outreach Kit, Trailer Script & Press Fact Sheet — *Lembur Terakhir* (`v90.0.0`)
 
 Everything needed to seed *Lembur Terakhir* to Indonesian and global horror creators, cut a high-retention 45-second trailer, produce viral 15-second TikTok/Reels clips, and pitch gaming press.
 
@@ -23,7 +23,7 @@ Everything needed to seed *Lembur Terakhir* to Indonesian and global horror crea
 ```text
 Halo Kak [Nama Kreator]!
 
-Aku developer indie dari game horor Indonesia "Lembur Terakhir" (v89.0.0) — konsepnya gabungan The Exit 8 + horor lembur kantor & folklor Indonesia (Pocong, Kuntilanak, Satpam Malam).
+Aku developer indie dari game horor Indonesia "Lembur Terakhir" (v90.0.0) — konsepnya gabungan The Exit 8 + horor lembur kantor & folklor Indonesia (Pocong, Kuntilanak, Satpam Malam).
 
 Kenapa game ini seru banget buat konten/live stream Kak [Nama]:
 - Bisa langsung dicoba di browser tanpa install (cuma ~1,2 MB): https://lembur-terakhir.ariepologeek.workers.dev/
@@ -47,13 +47,13 @@ Demo Web: https://lembur-terakhir.ariepologeek.workers.dev/
 *(Why it fits Reggie/MiawAug: He loves atmospheric Indonesian indie horror with deep stories, reading notes/lore, respectful folklore, branching choices, and clean, family-accessible pacing without cheap ear-rape jumpscares.)*
 
 **Subject (Business Email):**
-`[Indonesian Indie Horror — 50-Mission Story] Lembur Terakhir (v89.0.0) · Free Full Key untuk MiawAug`
+`[Indonesian Indie Horror — 50-Mission Story] Lembur Terakhir (v90.0.0) · Free Full Key untuk MiawAug`
 
 **Body:**
 ```text
 Halo Bang Reggie & Tim MiawAug,
 
-Perkenalkan, saya [Nama Developer], developer independen di balik "Lembur Terakhir" — game horor 3D Indonesia bertema shift lembur kantor yang baru saja mencapai versi v89.0.0.
+Perkenalkan, saya [Nama Developer], developer independen di balik "Lembur Terakhir" — game horor 3D Indonesia bertema shift lembur kantor yang baru saja mencapai versi v90.0.0.
 
 Saya tahu Bang Reggie suka banget sama game horor lokal yang punya cerita kuat, penuh detail catatan untuk dibaca, dan tidak cuma mengandalkan jumpscare kaget-kagetan. Di Lembur Terakhir, selain mode anomali ala The Exit 8 (100+ anomali), kami membangun kampanye cerita 50 misi "Penunggu Jam Nol" lintas 27 wilayah saling terhubung:
 
@@ -91,7 +91,7 @@ https://lembur-terakhir.ariepologeek.workers.dev/?pt=PT+Bocil+Kematian&boss=Pak+
 ```text
 Halo Bang Brando & Tim Windah Basudara!
 
-Aku developer indie dari game horor kantor Indonesia "Lembur Terakhir" (v89.0.0). Karena vibes-nya pas banget sama kekacauan lembur dan bocil kematian, aku udah bikin LINK KHUSUS buat Bang Brando yang bisa langsung dibuka di browser tanpa install:
+Aku developer indie dari game horor kantor Indonesia "Lembur Terakhir" (v90.0.0). Karena vibes-nya pas banget sama kekacauan lembur dan bocil kematian, aku udah bikin LINK KHUSUS buat Bang Brando yang bisa langsung dibuka di browser tanpa install:
 
 👉 https://lembur-terakhir.ariepologeek.workers.dev/?pt=PT+Bocil+Kematian&boss=Pak+Brando&seed=WINDAH-01
 
@@ -123,7 +123,7 @@ Lembur Terakhir | [Kontak]
 ```text
 Hey [Creator Name / Team],
 
-I'm the solo indie dev behind Lembur Terakhir: The Last Overtime (v89.0.0) — a 3D first-person horror game where The Exit 8's anomaly hunting collides with Indonesian folklore on a cursed midnight office shift.
+I'm the solo indie dev behind Lembur Terakhir: The Last Overtime (v90.0.0) — a 3D first-person horror game where The Exit 8's anomaly hunting collides with Indonesian folklore on a cursed midnight office shift.
 
 Try the instant English browser demo right now (no install, ~1.2 MB):
 https://lembur-terakhir.ariepologeek.workers.dev/?lang=en
@@ -184,11 +184,11 @@ Play Demo (EN): https://lembur-terakhir.ariepologeek.workers.dev/?lang=en
 
 ## 4. One-Page Press Fact Sheet
 
-> **GAME TITLE:** *Lembur Terakhir: The Last Overtime* (`v89.0.0`)  
+> **GAME TITLE:** *Lembur Terakhir: The Last Overtime* (`v90.0.0`)  
 > **GENRE:** 3D First-Person Psychological Horror · Anomaly Hunter · Narrative Mystery  
 > **DEVELOPER:** Independent Indonesian Developer *(fill in studio/personal name)*  
 > **PLATFORMS:** Web Browser (Instant Free Demo), PC (Windows & macOS via Steam, itch.io, Lynk.id), Android (Google Play — upcoming)  
-> **RELEASE VERSION:** `v89.0.0` ("Gerak dan Suara Tiga Penunggu")  
+> **RELEASE VERSION:** `v90.0.0` ("Malam yang Lebih Gelap")  
 > **PRICE:** Free Browser Demo · Full PC Edition: **$6.99 USD** (Steam) / **$5.99 USD** (itch.io) / **Rp 49.000** (Lynk.id QRIS) / **Rp 55.000** (Steam ID)  
 > **LANGUAGES:** Bahasa Indonesia & English (Full UI, Dialogue, Notes & Shared Saves)  
 > **INSTANT DEMO URL:** `https://lembur-terakhir.ariepologeek.workers.dev/` *(English: `?lang=en`)*
@@ -232,7 +232,7 @@ Play Demo (EN): https://lembur-terakhir.ariepologeek.workers.dev/?lang=en
 - **Communities**: GameDevID (FB & Discord), Indie Games Group Indonesia (AGI Discord), `r/itchio`, `r/HorrorGaming`, `r/indonesia`
 
 ### Non-Exclusive WebGL Portals (Stackable with itch.io & CrazyGames)
-- **Yandex Games / Playhop** (`npm run package:yandex` → `release/lembur-terakhir-yandex-playhop-v89.0.0.zip`): `https://games.yandex.com/console` & `https://playhop.com/developers` (50–70% rev-share)
-- **GameJolt**: `https://gamejolt.com` (Creator Dashboard — upload `lembur-terakhir-itch-demo-v89.0.0.zip` HTML5 + Full PC)
+- **Yandex Games / Playhop** (`npm run package:yandex` → `release/lembur-terakhir-yandex-playhop-v90.0.0.zip`): `https://games.yandex.com/console` & `https://playhop.com/developers` (50–70% rev-share)
+- **GameJolt**: `https://gamejolt.com` (Creator Dashboard — upload `lembur-terakhir-itch-demo-v90.0.0.zip` HTML5 + Full PC)
 - **Lagged**: `https://lagged.app/developers/signup` (50% Google AdSense monthly payout)
 - **Newgrounds**: `https://www.newgrounds.com` (upload HTML5 Demo ZIP)

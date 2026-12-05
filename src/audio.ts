@@ -131,6 +131,8 @@ export class ProceduralAudio {
   }
 
   public getSessionPaused(): boolean { return this.sessionPaused; }
+  /** True once a user gesture has unlocked audio; ambience beds wait for this instead of creating a context. */
+  public isRunning(): boolean { return this.ctx?.state === 'running' && !this.sessionPaused; }
 
   public setVolumes(patch: Partial<AudioVolumes>): AudioVolumes {
     this.volumes = normalizeAudioVolumes({ ...this.volumes, ...patch });
@@ -420,19 +422,46 @@ export class ProceduralAudio {
     const profiles = { tile: [290, .065, 1.9], carpet: [105, .085, .6], wood: [165, .085, 2.2],
       concrete: [215, .075, 1.1], metal: [470, .11, 3.1] };
     const [frequency, duration, resonance] = profiles[surface] || profiles.tile;
-    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate), data = buffer.getChannelData(0);
+    const rand = () => { this.stepNoise ^= this.stepNoise << 13; this.stepNoise ^= this.stepNoise >>> 17; this.stepNoise ^= this.stepNoise << 5; return (this.stepNoise >>> 0) / 4294967296; };
+    // Every footfall differs a little: pitch, weight and the heel-to-toe gap.
+    const pitch = 0.92 + rand() * 0.16, weight = 0.88 + rand() * 0.24;
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * (duration + .05)), ctx.sampleRate), data = buffer.getChannelData(0);
+    const toe = (surface === 'carpet' ? .045 : .032) + rand() * .012;
     for (let i = 0; i < data.length; i++) {
-      this.stepNoise ^= this.stepNoise << 13; this.stepNoise ^= this.stepNoise >>> 17; this.stepNoise ^= this.stepNoise << 5;
-      const noise = (this.stepNoise >>> 0) / 4294967296 * 2 - 1, t = i / ctx.sampleRate;
-      data[i] = (noise * (surface === 'carpet' ? .45 : .72) + Math.sin(t * frequency * Math.PI * 2) * .22)
-        * Math.exp(-t / (duration * .28));
+      const noise = rand() * 2 - 1, t = i / ctx.sampleRate;
+      const heel = Math.exp(-t / (duration * .28));
+      const roll = t > toe ? Math.exp(-(t - toe) / (duration * .2)) * .55 : 0;
+      const body = Math.sin(t * frequency * pitch * Math.PI * 2) * .22;
+      data[i] = (noise * (surface === 'carpet' ? .45 : .72) + body) * (heel + roll);
     }
     const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
-    source.buffer = buffer; filter.type = 'bandpass'; filter.frequency.value = frequency * (sprinting ? 1.12 : 1); filter.Q.value = resonance;
-    const now = ctx.currentTime; gain.gain.setValueAtTime((sprinting ? .16 : .11) * (surface === 'carpet' ? .65 : 1), now);
-    gain.gain.exponentialRampToValueAtTime(.0008, now + duration);
-    source.connect(filter); filter.connect(gain); gain.connect(this.getChannelOutput(ctx, 'effects'));
-    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); }; source.start(now);
+    source.buffer = buffer; filter.type = 'bandpass'; filter.frequency.value = frequency * pitch * (sprinting ? 1.12 : 1); filter.Q.value = resonance;
+    const now = ctx.currentTime; const level = (sprinting ? .16 : .11) * (surface === 'carpet' ? .65 : 1) * weight;
+    gain.gain.setValueAtTime(level, now);
+    gain.gain.exponentialRampToValueAtTime(.0008, now + duration + .05);
+    const out = this.getChannelOutput(ctx, 'effects');
+    source.connect(filter); filter.connect(gain); gain.connect(out);
+    const nodes: AudioNode[] = [source, filter, gain];
+    // Hard floors answer back: a short, dull slap from the nearest wall.
+    if (surface === 'tile' || surface === 'concrete' || surface === 'metal') {
+      const delay = ctx.createDelay(.2), echo = ctx.createGain(), dull = ctx.createBiquadFilter();
+      delay.delayTime.value = surface === 'concrete' ? .075 : .052; dull.type = 'lowpass'; dull.frequency.value = surface === 'metal' ? 2400 : 1500;
+      echo.gain.value = surface === 'metal' ? .22 : .16;
+      gain.connect(delay); delay.connect(dull); dull.connect(echo); echo.connect(out);
+      nodes.push(delay, dull, echo);
+    }
+    // Old office parquet and hotel boards sometimes creak under weight.
+    if (surface === 'wood' && rand() < .16) {
+      const creak = ctx.createOscillator(), cg = ctx.createGain(), cf = ctx.createBiquadFilter();
+      const start = now + .03, hz = 150 + rand() * 90;
+      creak.type = 'sawtooth'; creak.frequency.setValueAtTime(hz, start); creak.frequency.linearRampToValueAtTime(hz * .78, start + .22);
+      cf.type = 'bandpass'; cf.frequency.value = 900; cf.Q.value = 6;
+      cg.gain.setValueAtTime(.0001, start); cg.gain.exponentialRampToValueAtTime(.018 * weight, start + .04); cg.gain.exponentialRampToValueAtTime(.0001, start + .26);
+      creak.connect(cf); cf.connect(cg); cg.connect(out); creak.start(start); creak.stop(start + .27);
+      creak.onended = () => { creak.disconnect(); cf.disconnect(); cg.disconnect(); };
+    }
+    source.onended = () => { setTimeout(() => nodes.forEach(node => node.disconnect()), 300); };
+    source.start(now);
     return true;
   }
 
@@ -476,15 +505,56 @@ export class ProceduralAudio {
   public playDoorAccent(material: 'wood' | 'metal' = 'wood', opening = true): boolean {
     if (this.isMuted || this.sessionPaused || this.volumes.effects <= 0) return false;
     const ctx = this.ensureContext(); if (!ctx) return false;
-    const oscillator = ctx.createOscillator(), filter = ctx.createBiquadFilter(), gain = ctx.createGain(), now = ctx.currentTime;
-    oscillator.type = material === 'metal' ? 'triangle' : 'sine';
-    oscillator.frequency.setValueAtTime(material === 'metal' ? 510 : opening ? 165 : 130, now);
-    oscillator.frequency.exponentialRampToValueAtTime(material === 'metal' ? 175 : 72, now + .18);
-    filter.type = 'lowpass'; filter.frequency.value = material === 'metal' ? 1200 : 440;
-    gain.gain.setValueAtTime(.025, now); gain.gain.exponentialRampToValueAtTime(.0008, now + .22);
-    oscillator.connect(filter); filter.connect(gain); gain.connect(this.getChannelOutput(ctx, 'effects'));
-    oscillator.onended = () => { oscillator.disconnect(); filter.disconnect(); gain.disconnect(); };
-    oscillator.start(now); oscillator.stop(now + .23); return true;
+    const out = this.getChannelOutput(ctx, 'effects'), now = ctx.currentTime;
+    const metal = material === 'metal';
+    // 1. Latch: a dry click before anything moves.
+    const latch = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .03), ctx.sampleRate), ld = latch.getChannelData(0);
+    for (let i = 0; i < ld.length; i++) { this.stepNoise ^= this.stepNoise << 13; this.stepNoise ^= this.stepNoise >>> 17; this.stepNoise ^= this.stepNoise << 5;
+      ld[i] = ((this.stepNoise >>> 0) / 4294967296 * 2 - 1) * Math.exp(-i / ctx.sampleRate * 180); }
+    const latchSrc = ctx.createBufferSource(), latchFilter = ctx.createBiquadFilter(), latchGain = ctx.createGain();
+    latchSrc.buffer = latch; latchFilter.type = 'highpass'; latchFilter.frequency.value = metal ? 2200 : 1400; latchGain.gain.value = .05;
+    latchSrc.connect(latchFilter); latchFilter.connect(latchGain); latchGain.connect(out); latchSrc.start(now);
+    // 2. Rail rumble / hinge groan while the panel travels.
+    const travel = .34;
+    const rumble = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * travel), ctx.sampleRate), rd = rumble.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < rd.length; i++) { this.stepNoise ^= this.stepNoise << 13; this.stepNoise ^= this.stepNoise >>> 17; this.stepNoise ^= this.stepNoise << 5;
+      last = (last + .05 * ((this.stepNoise >>> 0) / 4294967296 * 2 - 1)) / 1.05; rd[i] = last * 4 * Math.sin(Math.PI * i / rd.length); }
+    const rumbleSrc = ctx.createBufferSource(), rumbleFilter = ctx.createBiquadFilter(), rumbleGain = ctx.createGain();
+    rumbleSrc.buffer = rumble; rumbleFilter.type = 'bandpass'; rumbleFilter.frequency.value = metal ? 520 : 260; rumbleFilter.Q.value = 1.2;
+    rumbleGain.gain.value = metal ? .05 : .04;
+    rumbleSrc.connect(rumbleFilter); rumbleFilter.connect(rumbleGain); rumbleGain.connect(out); rumbleSrc.start(now + .03);
+    // 3. Stop: the original pitched thunk, now landing at the end of the travel.
+    const oscillator = ctx.createOscillator(), filter = ctx.createBiquadFilter(), gain = ctx.createGain(), end = now + .03 + travel * (opening ? .92 : .8);
+    oscillator.type = metal ? 'triangle' : 'sine';
+    oscillator.frequency.setValueAtTime(metal ? 510 : opening ? 165 : 130, end);
+    oscillator.frequency.exponentialRampToValueAtTime(metal ? 175 : 72, end + .18);
+    filter.type = 'lowpass'; filter.frequency.value = metal ? 1200 : 440;
+    gain.gain.setValueAtTime(.0001, now); gain.gain.setValueAtTime(opening ? .025 : .034, end); gain.gain.exponentialRampToValueAtTime(.0008, end + .22);
+    oscillator.connect(filter); filter.connect(gain); gain.connect(out);
+    oscillator.onended = () => { oscillator.disconnect(); filter.disconnect(); gain.disconnect(); latchSrc.disconnect(); latchFilter.disconnect(); latchGain.disconnect();
+      rumbleSrc.disconnect(); rumbleFilter.disconnect(); rumbleGain.disconnect(); };
+    oscillator.start(now); oscillator.stop(end + .23); return true;
+  }
+
+  /** Paper handled close to the ear: a short crinkle when a document or ticket is lifted. */
+  public playPaper(): boolean {
+    if (this.isMuted || this.sessionPaused || this.volumes.effects <= 0) return false;
+    const ctx = this.ensureContext(); if (!ctx || ctx.state !== 'running') return false;
+    const duration = .32, buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate), data = buffer.getChannelData(0);
+    let crinkle = 0;
+    for (let i = 0; i < data.length; i++) {
+      this.stepNoise ^= this.stepNoise << 13; this.stepNoise ^= this.stepNoise >>> 17; this.stepNoise ^= this.stepNoise << 5;
+      const r = (this.stepNoise >>> 0) / 4294967296;
+      if (r > .9965) crinkle = 1; crinkle *= .996;
+      const t = i / data.length;
+      data[i] = (r * 2 - 1) * (.25 + crinkle) * Math.sin(Math.PI * Math.min(1, t * 1.4)) ** 1.5;
+    }
+    const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    source.buffer = buffer; filter.type = 'bandpass'; filter.frequency.value = 3400; filter.Q.value = .7; gain.gain.value = .045;
+    source.connect(filter); filter.connect(gain); gain.connect(this.getChannelOutput(ctx, 'effects'));
+    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+    source.start(); return true;
   }
 
   public play(type: AnySoundType): void {

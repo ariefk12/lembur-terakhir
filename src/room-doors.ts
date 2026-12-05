@@ -18,6 +18,10 @@ interface DoorInstance {
   targetOpen: boolean;
   amount: number;
   blocked: boolean;
+  /** Static per door: which side of the threshold the destination room lies on. */
+  destinationIsPositive: boolean;
+  /** Prompt strings rebuilt only when open/blocked/side changes (was every frame for every door). */
+  prompt: { key: string; label: string; hint: string; shortLabel: string };
 }
 
 function createDoorLabel(title: string): THREE.CanvasTexture {
@@ -83,26 +87,40 @@ export function buildRoomDoors(
     const lateral = axis === 'x' ? camera.position.z - centre.z : camera.position.x - centre.x;
     return Math.abs(normal) <= 0.85 && Math.abs(lateral) <= width / 2 + 0.4;
   };
+  const destinationSide = (definition: RoomDoorDefinition): boolean => {
+    const destinationRoom = ROOM_DEFINITIONS.find(room => room.id === definition.to)!;
+    const center = definition.axis === 'x' ? (destinationRoom.bounds.minX+destinationRoom.bounds.maxX)/2 : (destinationRoom.bounds.minZ+destinationRoom.bounds.maxZ)/2;
+    return center > definition.position[definition.axis];
+  };
   const updatePrompt = (door: DoorInstance) => {
     const definition = door.definition;
     const positiveSide = definition.axis === 'x'
       ? camera.position.x > definition.position.x
       : camera.position.z > definition.position.z;
-    const destinationRoom = ROOM_DEFINITIONS.find(room => room.id === definition.to)!;
-    const center = definition.axis === 'x' ? (destinationRoom.bounds.minX+destinationRoom.bounds.maxX)/2 : (destinationRoom.bounds.minZ+destinationRoom.bounds.maxZ)/2;
-    const destinationIsPositive = center > definition.position[definition.axis];
-    const onDestinationSide = destinationIsPositive ? positiveSide : !positiveSide;
-    const destination = roomNames.get(onDestinationSide ? definition.from : definition.to)!;
+    const onDestinationSide = door.destinationIsPositive ? positiveSide : !positiveSide;
+    const key = (door.targetOpen ? 'o' : 'c') + (door.blocked ? 'b' : '-') + (onDestinationSide ? 'd' : 's');
+    const prompt = door.prompt;
+    if (prompt.key !== key) {
+      const destination = roomNames.get(onDestinationSide ? definition.from : definition.to)!;
+      prompt.key = key;
+      prompt.shortLabel = door.targetOpen ? 'TUTUP' : 'BUKA';
+      prompt.label = `${door.targetOpen ? 'Tutup' : 'Buka'} Pintu — ${destination}`;
+      prompt.hint = door.blocked
+        ? 'Mundur dari ambang pintu sebelum menutupnya. Pintu tetap terbuka agar jalur aman.'
+        : `${roomNames.get(definition.from)} ↔ ${roomNames.get(definition.to)} · Bisa digunakan dari kedua sisi.`;
+    }
+    // Assigning cached strings is free and keeps the interactable authoritative every frame.
     door.interactable.prioritizeOverSecondary = !door.targetOpen;
-    door.interactable.shortLabel = door.targetOpen ? 'TUTUP' : 'BUKA';
-    door.interactable.label = `${door.targetOpen ? 'Tutup' : 'Buka'} Pintu — ${destination}`;
-    door.interactable.hint = door.blocked
-      ? 'Mundur dari ambang pintu sebelum menutupnya. Pintu tetap terbuka agar jalur aman.'
-      : `${roomNames.get(definition.from)} ↔ ${roomNames.get(definition.to)} · Bisa digunakan dari kedua sisi.`;
+    door.interactable.shortLabel = prompt.shortLabel;
+    door.interactable.label = prompt.label;
+    door.interactable.hint = prompt.hint;
   };
 
   const synchronize = (door: DoorInstance) => {
-    const slide = door.amount * (door.definition.width / 2 + 0.06);
+    // Gameplay keeps the linear `amount`; the panels ease in and out like a heavy sliding door.
+    const t = THREE.MathUtils.clamp(door.amount, 0, 1);
+    const eased = t * t * t * (t * (t * 6 - 15) + 10);
+    const slide = eased * (door.definition.width / 2 + 0.06);
     door.left.position.x = -door.definition.width / 4 - slide;
     door.right.position.x = door.definition.width / 4 + slide;
     door.indicator.color.setHex(door.blocked ? 0xde8869 : door.targetOpen ? 0x79b894 : 0xd0b77b);
@@ -190,6 +208,7 @@ export function buildRoomDoors(
     const instance: DoorInstance = {
       definition, root: group, left, right, frame, indicator, collider,
       closedBounds, interactable, targetOpen: Boolean(definition.initiallyOpen), amount: definition.initiallyOpen ? 1 : 0, blocked: false,
+      destinationIsPositive: destinationSide(definition), prompt: { key: '', label: '', hint: '', shortLabel: '' },
     };
     instances.set(definition.id, instance);
     interactables.push(interactable);

@@ -1,7 +1,7 @@
 {
   "name": "lembur-terakhir",
   "private": true,
-  "version": "89.0.0",
+  "version": "90.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -44,6 +44,8 @@
     "test:public-demo-motion": "electron tests/public-demo-motion.mjs",
     "test:public-demo-settings": "electron tests/public-demo-settings.mjs",
     "test:public-demo-outcome": "electron tests/run-browser-test.mjs public-demo-outcome --public-demo",
+    "test:first-minutes": "electron tests/first-minutes.mjs",
+    "bench:visual": "electron tests/visual-benchmark.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "dev:demo": "vite --mode demo",

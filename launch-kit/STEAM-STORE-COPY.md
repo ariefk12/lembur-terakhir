@@ -1,4 +1,4 @@
-# Steam Store Page Copy — *Lembur Terakhir: The Last Overtime* (`v89.0.0`)
+# Steam Store Page Copy — *Lembur Terakhir: The Last Overtime* (`v90.0.0`)
 
 Ready-to-paste copy for **Steamworks → Store Presence → Edit Store Page**.  
 Primary Global language: **English**. Localized regional storefront: **Indonesian (Bahasa Indonesia)**.
@@ -12,7 +12,7 @@ Primary Global language: **English**. Localized regional storefront: **Indonesia
 | **Store Title** | `Lembur Terakhir: The Last Overtime` |
 | **Developer / Publisher** | *(Fill in your Steamworks studio name)* |
 | **Genre** | Indie, Adventure, Horror, Psychological Horror, Simulation |
-| **Release State** | Full Release (v89.0.0+ Desktop Edition) + Free Browser/Steam Demo |
+| **Release State** | Full Release (v90.0.0+ Desktop Edition) + Free Browser/Steam Demo |
 | **Languages Supported** | English (Interface & Subtitles), Bahasa Indonesia (Interface & Subtitles) |
 | **Input & Hardware** | Mouse & Keyboard, Full Controller Support (Xbox / DualSense), Steam Deck Friendly, Hearing-Accessible Directional Audio Captions |
 

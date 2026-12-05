@@ -1,4 +1,4 @@
-# 15-Minute Go-Live Runbook — *Lembur Terakhir* (`v89.0.0`)
+# 15-Minute Go-Live Runbook — *Lembur Terakhir* (`v90.0.0`)
 
 Zero-fluff launch checklist. Run all commands from the project root:
 
@@ -63,7 +63,7 @@ Open `src/commercial-config.ts` and replace placeholder defaults (or pass `VITE_
    npm run package:itch
    ```
 2. **Create / edit project at `https://itch.io/game/new`:**
-   - **HTML5 Demo ZIP:** `release/lembur-terakhir-itch-demo-v89.0.0.zip` *(check **This file will be played in the browser**)*
+   - **HTML5 Demo ZIP:** `release/lembur-terakhir-itch-demo-v90.0.0.zip` *(check **This file will be played in the browser**)*
    - **Cover Image:** `launch-kit/itch-cover-630x500.png` *(630×500)*
    - **Store Copy & Tags:** Paste directly from `launch-kit/ITCH-AND-LYNK-COPY.md` (Section 1).
 3. **Exact Embed Options:**
@@ -86,8 +86,8 @@ Open `src/commercial-config.ts` and replace placeholder defaults (or pass `VITE_
    - `desktop-builds/LemburTerakhir-darwin-arm64/`
 2. **Zip both desktop builds for delivery:**
    ```bash
-   (cd desktop-builds && zip -rq ../release/lembur-terakhir-full-windows-v89.0.0.zip LemburTerakhir-win32-x64)
-   (cd desktop-builds && zip -rq ../release/lembur-terakhir-full-mac-v89.0.0.zip LemburTerakhir-darwin-arm64)
+   (cd desktop-builds && zip -rq ../release/lembur-terakhir-full-windows-v90.0.0.zip LemburTerakhir-win32-x64)
+   (cd desktop-builds && zip -rq ../release/lembur-terakhir-full-mac-v90.0.0.zip LemburTerakhir-darwin-arm64)
    ```
 3. **Publish on Lynk.id (`https://lynk.id/`):**
    - **Product Type:** Digital Product (File Download / External Link to hosted ZIPs).
@@ -105,10 +105,10 @@ Open `src/commercial-config.ts` and replace placeholder defaults (or pass `VITE_
    ```bash
    npm run package:portal
    ```
-2. **Upload artifact:** `release/lembur-terakhir-portal-arcade-v89.0.0.zip` *(built with `VITE_CHANNEL=portal`, `index.html` at root, no external store-link leaks)*.
+2. **Upload artifact:** `release/lembur-terakhir-portal-arcade-v90.0.0.zip` *(built with `VITE_CHANNEL=portal`, `index.html` at root, no external store-link leaks)*.
 3. **Submission Portals:**
-   - **CrazyGames Developer Portal:** `https://developer.crazygames.com/` → New Game → Upload `release/lembur-terakhir-portal-arcade-v89.0.0.zip` → test in CrazyGames QA tool (verify ad mute/unmute & pause hooks).
-   - **Poki for Developers:** `https://developers.poki.com/` → Submit Game → attach playable build link / `release/lembur-terakhir-portal-arcade-v89.0.0.zip` + 15-second gameplay clip.
+   - **CrazyGames Developer Portal:** `https://developer.crazygames.com/` → New Game → Upload `release/lembur-terakhir-portal-arcade-v90.0.0.zip` → test in CrazyGames QA tool (verify ad mute/unmute & pause hooks).
+   - **Poki for Developers:** `https://developers.poki.com/` → Submit Game → attach playable build link / `release/lembur-terakhir-portal-arcade-v90.0.0.zip` + 15-second gameplay clip.
 - [ ] Use `launch-kit/steam-main-capsule-616x353.jpg` or `launch-kit/itch-cover-630x500.png` for portal thumbnails.
 
 ---

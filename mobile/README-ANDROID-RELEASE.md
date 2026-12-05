@@ -1,4 +1,4 @@
-# Android Google Play Release Guide — *Lembur Terakhir* (`v89.0.0`)
+# Android Google Play Release Guide — *Lembur Terakhir* (`v90.0.0`)
 
 End-to-end engineering and commercial publishing guide for packaging *Lembur Terakhir* (`dist-android`) into a signed Google Play **Android App Bundle (`.aab`)** with **Google Play Billing** and **AppLovin MAX / AdMob Rewarded Mediation**.
 
@@ -90,8 +90,8 @@ defaultConfig {
     applicationId "id.lemburterakhir.game"
     minSdk 24
     targetSdk 35
-    versionCode 89000      // Increment monotonically on every Play upload (e.g. 89001, 89100)
-    versionName "89.0.0"
+    versionCode 90000      // Increment monotonically on every Play upload (e.g. 90001, 90100)
+    versionName "90.0.0"
 }
 ```
 

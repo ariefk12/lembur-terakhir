@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { isWalkableFootprint } from './rooms';
 import { FlashlightMode, GraphicsQuality, Interactable, SoundType } from './types';
 import { getRoomSurface, type ComfortSettings, type FootstepSurface } from './comfort';
+import { flashlightRig, getFlashlightCookie } from './flashlight-rig';
 
 export interface ControlsCallbacks {
   onInteract: (target: Interactable) => void;
@@ -38,6 +39,9 @@ export class FirstPersonControls {
   private flashlight: THREE.SpotLight;
   private flashlightTarget: THREE.Object3D;
   private flashlightColorHex = 0xfff7e6;
+  /** Mode intensity before the hand-held flicker multiplier is applied. */
+  private flashlightBaseIntensity = 4.2;
+  private readonly flashlightAim = new THREE.Vector3();
 
   // Euler angles (YXZ order for FPS camera)
   private yaw = 0;
@@ -73,6 +77,16 @@ export class FirstPersonControls {
   private readonly baseEyeHeight = 1.65;
   private reducedEffects = false;
   private surface: FootstepSurface = 'tile';
+  // Camera feel (visual only: pitch/yaw/position used by gameplay are untouched).
+  private feelTime = 0;
+  private bobWeight = 0;
+  private strafeRoll = 0;
+  private impulse = 0;
+  private wasMoving = false;
+  private settleTime = 9;
+  private settleAmount = 0;
+  private turnLean = 0;
+  private lastFeelYaw: number | null = null;
 
   // World collision & interactables
   private roomBounds = {
@@ -121,7 +135,7 @@ export class FirstPersonControls {
     this.camera.rotation.order = 'YXZ';
 
     // Setup player flashlight (SpotLight attached to camera position/direction)
-    this.flashlight = new THREE.SpotLight(0xfff7e6, 2.2, 18, Math.PI / 4.2, 0.45, 1.2);
+    this.flashlight = new THREE.SpotLight(0xfff7e6, 4.2, 20, Math.PI / 4.2, 0.5, 1.25);
     this.flashlight.castShadow = false;
     this.flashlight.shadow.mapSize.set(1024, 1024);
     this.flashlight.shadow.camera.near = 0.15;
@@ -154,11 +168,14 @@ export class FirstPersonControls {
   public setGraphicsQuality(quality: GraphicsQuality): void {
     // A single spotlight shadow in Ultra, instead of multiple six-face point shadows.
     this.flashlight.castShadow = quality === 'high';
+    // The LED cookie needs the shadow pass, so it only exists on Ultra.
+    this.flashlight.map = quality === 'high' ? getFlashlightCookie() : null;
     this.flashlight.shadow.needsUpdate = true;
   }
 
   public setComfortSettings(settings: Pick<ComfortSettings, 'reducedEffects'>): void {
     this.reducedEffects = settings.reducedEffects === true;
+    flashlightRig.setReducedEffects(this.reducedEffects);
     if (this.reducedEffects) this.camera.position.y = this.groundHeight + (this.crouching ? 1 : this.baseEyeHeight);
   }
   public setMovementLocked(locked:boolean):void {
@@ -353,19 +370,20 @@ export class FirstPersonControls {
 
     if (mode === 'normal') {
       this.flashlight.color.setHex(this.flashlightColorHex);
-      this.flashlight.intensity = 2.2;
-      this.flashlight.distance = 18;
+      this.flashlightBaseIntensity = 4.2;
+      this.flashlight.distance = 20;
       this.flashlight.angle = Math.PI / 4.2;
-      this.flashlight.penumbra = 0.45;
+      this.flashlight.penumbra = 0.5;
     } else if (mode === 'uv') {
       this.flashlight.color.setHex(0xa855f7);
-      this.flashlight.intensity = 3.2;
+      this.flashlightBaseIntensity = 3.6;
       this.flashlight.distance = 20;
       this.flashlight.angle = Math.PI / 5.4;
       this.flashlight.penumbra = 0.35;
     } else {
-      this.flashlight.intensity = 0;
+      this.flashlightBaseIntensity = 0;
     }
+    this.flashlight.intensity = this.flashlightBaseIntensity * flashlightRig.intensityScale;
 
     if (!silent) {
       this.callbacks.playSound(mode === 'uv' || wasUv ? 'uv_click' : 'click');
@@ -736,7 +754,9 @@ export class FirstPersonControls {
     const clampedDt = Math.min(dt, 0.1);
     this.preferredInteractableRemaining=Math.max(0,this.preferredInteractableRemaining-clampedDt);
     if(this.preferredInteractableRemaining===0)this.preferredInteractableId=null;
-    this.currentEyeHeight=THREE.MathUtils.lerp(this.currentEyeHeight,this.crouching?1:this.baseEyeHeight,Math.min(1,clampedDt*12));
+    const eyeTarget=this.crouching?1:this.baseEyeHeight;
+    this.currentEyeHeight=THREE.MathUtils.lerp(this.currentEyeHeight,eyeTarget,Math.min(1,clampedDt*12));
+    if(Math.abs(this.currentEyeHeight-eyeTarget)<1e-4)this.currentEyeHeight=eyeTarget;
 
     // Calculate input vector (forward/backward, left/right)
     let moveForward = 0;
@@ -823,9 +843,13 @@ export class FirstPersonControls {
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
-    const moveDelta = new THREE.Vector3()
-      .addScaledVector(forward, moveForward * speed * clampedDt)
-      .addScaledVector(right, moveRight * speed * clampedDt);
+    // Movement stays exactly as responsive as before (positions, distances and puzzles depend on it).
+    // The sense of weight comes from the camera layer below: a settle when stopping and a lean in turns.
+    const desired = new THREE.Vector3()
+      .addScaledVector(forward, moveForward * speed)
+      .addScaledVector(right, moveRight * speed);
+    this.velocity.copy(desired);
+    const moveDelta = desired.clone().multiplyScalar(clampedDt);
 
     // Apply movement with slide collision on X and Z axes separately
     if (moveDelta.lengthSq() > 0.000001) {
@@ -850,14 +874,18 @@ export class FirstPersonControls {
         else if (this.callbacks.playFootstep) this.callbacks.playFootstep(sprinting, this.surface);
         else this.callbacks.playSound(sprinting ? 'sprint_step' : 'footstep');
       }
-      this.camera.position.y = this.groundHeight + this.currentEyeHeight + (this.reducedEffects ? 0 : Math.sin(this.bobTimer) * (this.crouching?.012:.045));
+      // Gait follows the player's intent (input), so pushing against a wall still reads as walking.
+      const stride = Math.min(1, desired.length() / Math.max(0.5, speed));
+      this.bobWeight = THREE.MathUtils.lerp(this.bobWeight, stride, 1 - Math.exp(-clampedDt * 14));
+      const bobAmp = this.crouching ? .012 : sprinting ? .05 : .045;
+      this.camera.position.y = this.groundHeight + this.currentEyeHeight + (this.reducedEffects ? 0 : (Math.sin(this.bobTimer) * bobAmp) * this.bobWeight);
     } else {
       this.movingNow = false;
-      this.camera.position.y = THREE.MathUtils.lerp(
-        this.camera.position.y,
-        this.groundHeight+this.currentEyeHeight,
-        clampedDt * 8
-      );
+      this.bobWeight = THREE.MathUtils.lerp(this.bobWeight, 0, 1 - Math.exp(-clampedDt * 8));
+      // Ease back to eye height, then land exactly on it (no lingering float drift when still).
+      const restY = this.groundHeight + this.currentEyeHeight;
+      const easedY = THREE.MathUtils.lerp(this.camera.position.y, restY, clampedDt * 8);
+      this.camera.position.y = this.reducedEffects || Math.abs(easedY - restY) < 1e-4 ? restY : easedY;
       this.stepAccumulator = 0.6;
     }
 
@@ -865,8 +893,35 @@ export class FirstPersonControls {
     this.noiseLevel=THREE.MathUtils.lerp(this.noiseLevel,Math.min(1,targetNoise),Math.min(1,clampedDt*8));
     // Lean moves only the viewpoint; body collision and saved position remain in the aisle.
     this.updatePeek();
-    // Apply camera orientation
-    this.camera.rotation.set(this.pitch, this.yaw, this.reducedEffects?0:-this.peek*.035, 'YXZ');
+    // Apply camera orientation, with visual-only sway layered on top of the true look angles.
+    this.feelTime += clampedDt;
+    if (this.reducedEffects) {
+      this.strafeRoll = 0;
+      this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    } else {
+      const lateral = (this.velocity.x * right.x + this.velocity.z * right.z) / Math.max(1, speed);
+      this.strafeRoll = THREE.MathUtils.lerp(this.strafeRoll, -lateral * 0.014, 1 - Math.exp(-clampedDt * 7));
+      const gait = this.bobWeight;
+      const stepRoll = Math.sin(this.bobTimer * 0.5) * 0.0055 * gait;
+      const stepYaw = Math.sin(this.bobTimer * 0.5) * 0.0028 * gait;
+      // Slow breathing when standing still; it fades out as the player walks.
+      const breathe = Math.sin(this.feelTime * 1.55) * 0.0022 * (1 - gait);
+      this.impulse *= Math.exp(-clampedDt * 11);
+      const reach = -this.impulse * 0.011;
+      // Weight: when the legs stop, the head carries on for a moment and nods back.
+      if (this.wasMoving && !this.movingNow) { this.settleTime = 0; this.settleAmount = Math.max(0.35, gait); }
+      this.wasMoving = this.movingNow;
+      this.settleTime += clampedDt;
+      const settle = this.settleTime < 0.8 ? -0.0085 * this.settleAmount * Math.exp(-this.settleTime * 6.5) * Math.sin(this.settleTime * 15) : 0;
+      // Lean slightly into fast turns (mouse, stick or quick-turn), like shifting weight.
+      if (this.lastFeelYaw === null) this.lastFeelYaw = this.yaw;
+      let yawDelta = this.yaw - this.lastFeelYaw; yawDelta = Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta));
+      this.lastFeelYaw = this.yaw;
+      const yawRate = clampedDt > 0 && Math.abs(yawDelta) < 0.8 ? yawDelta / clampedDt : 0;
+      this.turnLean = THREE.MathUtils.lerp(this.turnLean, THREE.MathUtils.clamp(yawRate * 0.0035, -0.012, 0.012), 1 - Math.exp(-clampedDt * 9));
+      this.camera.rotation.set(this.pitch + breathe + reach + settle, this.yaw + stepYaw, -this.peek * .035 + this.strafeRoll + stepRoll + this.turnLean + this.impulse * 0.003, 'YXZ');
+    }
+    flashlightRig.update(clampedDt, this.yaw, this.pitch, this.movingNow, sprinting, this.bobTimer);
 
     // Update flashlight position & aim
     this.updateFlashlightTransform();
@@ -876,10 +931,20 @@ export class FirstPersonControls {
     this.updateTargetPicker();
   }
 
+  /** A small physical "reach" when the player operates something (lock, panel, drawer). Visual only. */
+  public addImpulse(strength = 1): void {
+    if (this.reducedEffects) return;
+    this.impulse = Math.min(1.5, this.impulse + Math.max(0, strength));
+  }
+
+  /** Keep the light on the camera while it is driven elsewhere (home diorama, cut-ins). */
+  public syncFlashlightToCamera(): void { this.updateFlashlightTransform(); }
+
   private updateFlashlightTransform(): void {
-    this.flashlight.position.copy(this.camera.position);
-    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-    this.flashlightTarget.position.copy(this.camera.position).addScaledVector(dir, 5);
+    // Held in the right hand: offset origin, lagging aim and battery flicker (see flashlight-rig).
+    flashlightRig.aim(this.camera, this.flashlight.position, this.flashlightAim);
+    this.flashlightTarget.position.copy(this.flashlight.position).addScaledVector(this.flashlightAim, 5);
+    this.flashlight.intensity = this.flashlightBaseIntensity * flashlightRig.intensityScale;
   }
 
   private checkCollision(x: number, z: number, height=this.crouching?1.08:1.83): boolean {
@@ -913,7 +978,11 @@ export class FirstPersonControls {
   private hasClearInteractionPath(item: Interactable): boolean {
     const from = this.camera.position;
     const to = item.position;
+    // The segment's own footprint: a box outside it cannot block the line (cheap reject before the slab test).
+    const minX = Math.min(from.x, to.x) - 0.001, maxX = Math.max(from.x, to.x) + 0.001;
+    const minZ = Math.min(from.z, to.z) - 0.001, maxZ = Math.max(from.z, to.z) + 0.001;
     for (const box of this.colliders) {
+      if (box.max.x < minX || box.min.x > maxX || box.max.z < minZ || box.min.z > maxZ) continue;
       if (box.isEmpty() || box.max.y < this.groundHeight + 2.6 || box.min.y > this.groundHeight + 2.6) continue;
       // A door handle or console may sit inside its own solid bounds.
       if (to.x >= box.min.x - 0.03 && to.x <= box.max.x + 0.03

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GraphicsQuality } from './types';
+import { ROOM_DOORS } from './rooms';
 
 type BoxDetail = [number, number, number, number, number, number];
 
@@ -8,7 +9,7 @@ export function createOfficeAtmosphere(
   root: THREE.Group,
   lights: Record<string, THREE.Light>,
   props: Record<string, THREE.Object3D>
-): { update(dt: number, elapsed: number): void; setQuality(q: GraphicsQuality): void } {
+): { update(dt: number, elapsed: number): void; setQuality(q: GraphicsQuality): void; setReducedEffects(reduced: boolean): void } {
   const details = new THREE.Group();
   details.name = 'officeAtmosphereDetails';
   root.add(details);
@@ -244,6 +245,85 @@ export function createOfficeAtmosphere(
     [9.38, 3.31, -8.4, 0.09, 0.23, 0.24],
   ], amberMaterial);
 
+  // A failing fluorescent tube over the south passage to the atrium: the first thing
+  // the player walks toward. Emissive only (no extra light), so it costs one draw call
+  // and reads through bloom. Reduced effects keep it steady and dim.
+  const brokenTube = new THREE.MeshBasicMaterial({ color: 0xd7e8e2, toneMapped: false });
+  const brokenFixture = new THREE.Group();
+  brokenFixture.name = 'brokenCorridorTube';
+  const brokenBack = new THREE.Mesh(boxGeometry, frameMaterial);
+  brokenBack.scale.set(0.3, 0.06, 1.3);
+  const brokenGlow = new THREE.Mesh(boxGeometry, brokenTube);
+  brokenGlow.scale.set(0.07, 0.03, 1.1);
+  brokenGlow.position.y = -0.045;
+  brokenFixture.add(brokenBack, brokenGlow);
+  brokenFixture.position.set(3.3, 3.5, 11.6);
+  details.add(brokenFixture);
+  let reducedEffects = false;
+  let stutterIn = 4;
+  let stutterLeft = 0;
+  let deadLeft = 0;
+  let tubeLevel = 0.9;
+  let tubeSeed = 0x6b43a9;
+  const tubeRandom = () => { tubeSeed ^= tubeSeed << 13; tubeSeed ^= tubeSeed >>> 17; tubeSeed ^= tubeSeed << 5; return (tubeSeed >>> 0) / 4294967296; };
+
+  // A ticking second hand on the existing wall clock (hour/minute hands stay owned by gameplay).
+  const clock = props['wallClock'];
+  const secondHand = new THREE.Group();
+  const secondBar = new THREE.Mesh(boxGeometry, new THREE.MeshBasicMaterial({ color: 0xc2410c }));
+  secondBar.scale.set(0.008, 0.33, 0.006);
+  secondBar.position.y = 0.12;
+  secondHand.add(secondBar);
+  secondHand.position.set(0, 0, 0.05);
+  clock?.add(secondHand);
+
+  // Paper ribbons tied to the ceiling AC grilles, a familiar Indonesian office habit for
+  // showing the airflow. One instanced draw; each strip hinges at the top and flutters.
+  const ribbonGeometry = new THREE.PlaneGeometry(1, 1);
+  ribbonGeometry.translate(0, -0.5, 0);
+  const ribbonMaterial = new THREE.MeshStandardMaterial({ color: 0xd8d2bd, roughness: 0.9, side: THREE.DoubleSide });
+  const ribbons: Array<{ x: number; y: number; z: number; length: number; phase: number; speed: number }> = [];
+  for (const [vx, vz] of [[-6.9, -2.2], [5.8, 5.8]]) {
+    for (let i = 0; i < 7; i++) {
+      ribbons.push({ x: vx - 0.39 + i * 0.13, y: 3.535, z: vz + 0.27, length: 0.26 + ((i * 37) % 11) / 100,
+        phase: i * 1.7 + vx, speed: 7.5 + ((i * 53) % 9) * 0.6 });
+    }
+  }
+  const ribbonMesh = new THREE.InstancedMesh(ribbonGeometry, ribbonMaterial, ribbons.length);
+  ribbonMesh.name = 'acPaperRibbons';
+  ribbonMesh.frustumCulled = false;
+  ribbonMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  details.add(ribbonMesh);
+  const ribbonEuler = new THREE.Euler();
+  const ribbonQuat = new THREE.Quaternion();
+  const ribbonPos = new THREE.Vector3();
+  const ribbonScale = new THREE.Vector3();
+  const ribbonMatrix = new THREE.Matrix4();
+
+  // Curtains at both edges of each window pane, swaying in the same air. They follow the
+  // window prop like the rain layer, so an anomaly that moves or hides the windows takes them along.
+  const curtainGroup = new THREE.Group();
+  curtainGroup.name = 'windowCurtains';
+  curtainGroup.matrixAutoUpdate = false;
+  const curtainMaterial = new THREE.MeshStandardMaterial({ color: 0x6d6a58, roughness: 0.96, side: THREE.DoubleSide });
+  const curtains: Array<{ geometry: THREE.PlaneGeometry; base: Float32Array; phase: number }> = [];
+  // Doorways cut into the west wall (e.g. the glass veranda) must stay clear: skip any curtain
+  // whose width would overlap a door opening plus its frame.
+  const westDoors = ROOM_DOORS.filter(door => door.axis === 'x' && Math.abs(door.position.x - defaultWindowPosition.x) < 0.8);
+  const blocksDoor = (z: number) => westDoors.some(door => Math.abs(z - door.position.z) < door.width / 2 + 0.31 + 0.35);
+  for (const paneZ of [-5.4, 0, 5.4]) {
+    for (const side of [-1, 1]) {
+      if (blocksDoor(defaultWindowPosition.z + paneZ + side * 2.12)) continue;
+      const geometry = new THREE.PlaneGeometry(0.62, 2.35, 6, 10);
+      const mesh = new THREE.Mesh(geometry, curtainMaterial);
+      mesh.position.set(0.13, 0.12, paneZ + side * 2.12);
+      mesh.rotation.y = Math.PI / 2;
+      curtainGroup.add(mesh);
+      curtains.push({ geometry, base: Float32Array.from(geometry.attributes.position.array as Float32Array), phase: paneZ * 0.7 + side });
+    }
+  }
+  details.add(curtainGroup);
+
   let quality: GraphicsQuality = 'medium';
   let currentLight = 1;
   const setQuality = (q: GraphicsQuality) => {
@@ -283,8 +363,65 @@ export function createOfficeAtmosphere(
     );
     rainGroup.visible = quality !== 'low' && windowsVisible;
     projectionGroup.visible = quality !== 'low' && windowsVisible && windowsInPlace;
+
+    // AC ribbons: a fast flutter riding on slow gusts. Reduced effects: hang still, slightly lifted.
+    const gust = reducedEffects ? 0 : 0.55 + 0.45 * Math.sin(elapsed * 0.6) * Math.sin(elapsed * 0.23 + 1.3);
+    ribbons.forEach((r, i) => {
+      const flutter = reducedEffects ? 0 : Math.sin(elapsed * r.speed + r.phase) * 0.22 + Math.sin(elapsed * r.speed * 2.3 + r.phase * 1.7) * 0.08;
+      ribbonEuler.set(0.35 + gust * 0.55 + flutter * gust, 0, reducedEffects ? 0 : Math.sin(elapsed * 3.1 + r.phase) * 0.12 * gust);
+      ribbonQuat.setFromEuler(ribbonEuler);
+      ribbonPos.set(r.x, r.y, r.z);
+      ribbonScale.set(0.045, r.length, 1);
+      ribbonMesh.setMatrixAt(i, ribbonMatrix.compose(ribbonPos, ribbonQuat, ribbonScale));
+    });
+    ribbonMesh.instanceMatrix.needsUpdate = true;
+
+    // Curtains: the free bottom edge breathes with the same gusts; the rail at the top stays put.
+    curtainGroup.matrix.copy(rainGroup.matrix);
+    curtainGroup.matrixWorldNeedsUpdate = true;
+    curtainGroup.visible = windowsVisible;
+    if (!reducedEffects && windowsVisible) {
+      for (const c of curtains) {
+        const position = c.geometry.attributes.position as THREE.BufferAttribute;
+        const array = position.array as Float32Array;
+        for (let v = 0; v < array.length; v += 3) {
+          const x = c.base[v], y = c.base[v + 1];
+          const hang = Math.max(0, (1.175 - y) / 2.35); // 0 at the rail, 1 at the hem
+          array[v + 2] = c.base[v + 2] + hang * hang * (0.06 * gust * Math.sin(elapsed * 1.3 + c.phase + x * 4)
+            + 0.025 * Math.sin(elapsed * 2.9 + c.phase * 2 + y * 3));
+        }
+        position.needsUpdate = true;
+      }
+    }
+
+    // Broken ballast: steady hum, then an irregular stutter or a short dead spell.
+    const step = Math.max(0, Math.min(0.1, dt));
+    let target = 0.92;
+    if (reducedEffects) target = 0.7;
+    else if (deadLeft > 0) { deadLeft -= step; target = 0.05; }
+    else if (stutterLeft > 0) {
+      stutterLeft -= step;
+      target = tubeRandom() < 0.45 ? 0.12 + tubeRandom() * 0.25 : 0.95;
+    } else {
+      stutterIn -= step;
+      if (stutterIn <= 0) {
+        stutterIn = 3 + tubeRandom() * 7;
+        if (tubeRandom() < 0.18) deadLeft = 0.6 + tubeRandom() * 0.9;
+        else stutterLeft = 0.25 + tubeRandom() * 0.5;
+      }
+    }
+    // Ballasts never snap fully: a fast but finite response keeps it from strobing.
+    tubeLevel += (target - tubeLevel) * (1 - Math.exp(-step * (reducedEffects ? 4 : 32)));
+    const power = currentLight < 0.12 ? 0 : tubeLevel;
+    brokenTube.color.setRGB(1.55 * power, 1.7 * power, 1.62 * power);
+
+    // Second hand: one tick per second with a tiny overshoot, like a cheap quartz movement.
+    const whole = Math.floor(elapsed), frac = elapsed - whole;
+    const settle = reducedEffects ? 1 : Math.min(1, frac / 0.08) + Math.sin(Math.min(1, frac / 0.16) * Math.PI) * 0.06;
+    secondHand.rotation.z = -((whole % 60) + Math.min(1.06, settle)) * (Math.PI * 2 / 60);
   };
+  const setReducedEffects = (reduced: boolean) => { reducedEffects = reduced; };
 
   setQuality('medium');
-  return { update, setQuality };
+  return { update, setQuality, setReducedEffects };
 }
