@@ -1,5 +1,6 @@
 export { TerminalChapterUI } from './terminal-chapter-ui';
 import * as THREE from 'three';
+import { flashlightRig, getFlashlightCookie } from './flashlight-rig';
 import { GroundNavigator } from './ground-navigation';
 import type { GraphicsQuality, Interactable } from './types';
 import {
@@ -21,7 +22,7 @@ export function buildTerminalWorld(camera: THREE.PerspectiveCamera, callbacks: {
   scene.add(ambient);
   const sky = new THREE.DirectionalLight(0xa6c4de, 1.1); sky.position.set(7, 9, -6); scene.add(sky);
   const flashlight = new THREE.SpotLight(0xf4edcd, 45, 22, .45, .5, 1.1);
-  const flashlightTarget = new THREE.Object3D(), direction = new THREE.Vector3();
+  const flashlightTarget = new THREE.Object3D(), direction = new THREE.Vector3(), rigAim = new THREE.Vector3();
   flashlight.name = 'terminal_flashlight'; flashlight.shadow.mapSize.set(512, 512);
   flashlight.target = flashlightTarget; scene.add(flashlight, flashlightTarget);
   const colliders: THREE.Box3[] = [], interactables: Interactable[] = [];
@@ -213,10 +214,11 @@ export function buildTerminalWorld(camera: THREE.PerspectiveCamera, callbacks: {
     setState, sync, isFree,
     safePose: (p: TerminalPoint) => isFree(p) ? null : TERMINAL_CLOCK_SAFE,
     getCurrentLocation: () => terminalLocation(camera.position),
-    setQuality: (quality: GraphicsQuality) => { flashlight.castShadow = quality === 'high'; },
+    setQuality: (quality: GraphicsQuality) => { flashlight.castShadow = quality === 'high'; flashlight.map = quality === 'high' ? getFlashlightCookie() : null; },
     update: (dt: number, elapsed: number, senses: TerminalSenses) => {
-      flashlight.visible = senses.flashlight !== false; flashlight.position.copy(camera.position);
-      camera.getWorldDirection(direction); flashlightTarget.position.copy(camera.position).addScaledVector(direction, 12);
+      flashlight.visible = senses.flashlight !== false;
+      camera.getWorldDirection(direction); flashlightRig.aim(camera, flashlight.position, rigAim);
+      flashlightTarget.position.copy(flashlight.position).addScaledVector(rigAim, 12); flashlight.intensity = 45 * flashlightRig.intensityScale;
       if (state) { tickTerminal(state, dt, senses); sync(); }
       return {};
     },

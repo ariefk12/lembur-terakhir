@@ -1,6 +1,10 @@
-# Lembur Terakhir · v89.0.0
+# Lembur Terakhir · v90.0.0
 
 Pilih **Mulai Cerita Utama**, **Lanjutkan**, atau cari kasus lewat **Pilih Bab**. Buku Penunggu bisa dibuka dari beranda dan jurnal. Di layar sentuh, tujuan satu baris bisa disembunyikan. Percakapan sebelumnya dapat dibaca dari jurnal, dan simpanan menampilkan ringkasan misi serta bukti sebelum kamu melanjutkan.
+
+## v90.0.0 · Malam yang Lebih Gelap
+
+Kantor, bus, terminal, penginapan, dan bagasi kini tampil lebih sinematik. Lampu TL berpendar, kabut tipis menggenang di lantai, lantai mengilap memantulkan cahaya, dan debu terlihat saat tersorot senter. Senter terasa dipegang tangan, lalu berkedip saat penunggu mendekat. Hujan, dengung lampu, drone, dan detak jantung ikut naik bersama ketegangan. Setiap bab dibuka dengan kartu judul. Atur **Pendar lampu**, **Butiran film**, dan **Efek lensa saat tegang** di **Pengaturan → Kualitas Grafis**. Mode **Kurangi efek** tetap mematikan gerak kamera, kilat, dan kedipan. Pita kertas di kisi AC dan gorden jendela ikut bergerak tertiup angin. Penginapan kini memakai sepertiga draw call sebelumnya, dan demo publik mendapat tampilan yang sama. Bab perjalanan yang dimulai dari slot baru kini terbuka tanpa macet. [Hasil audit dan pengukuran](AUDIT-VISUAL-v90.md)
 
 ## v89.0.0 · Gerak dan suara tiga penunggu
 

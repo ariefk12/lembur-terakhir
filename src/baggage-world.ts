@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { flashlightRig, getFlashlightCookie } from './flashlight-rig';
 import { GroundNavigator } from './ground-navigation';
 import type { GraphicsQuality, Interactable } from './types';
 import { BaggageUI, type BaggagePanel } from './baggage-ui';
@@ -45,7 +46,7 @@ export function buildBaggageWorld(camera: THREE.PerspectiveCamera, callbacks: Ba
   const sky = new THREE.DirectionalLight(0xb6c7d0, 1.1); sky.position.set(3, 9, 6); scene.add(sky);
   const flashlight = new THREE.SpotLight(0xf2e7be, 48, 26, .43, .6, 1.2), flashlightTarget = new THREE.Object3D();
   flashlight.name = 'baggage_flashlight26'; flashlight.shadow.mapSize.set(512, 512); flashlight.target = flashlightTarget; scene.add(flashlight, flashlightTarget);
-  const direction = new THREE.Vector3();
+  const direction = new THREE.Vector3(), rigAim = new THREE.Vector3();
   const colliders: THREE.Box3[] = [], interactables: Interactable[] = [], props: Record<string, THREE.Object3D> = {};
   const beltColliders=new Set<THREE.Box3>();
   const cube = new THREE.BoxGeometry(1, 1, 1), materials = new Map<number, THREE.MeshStandardMaterial>();
@@ -388,7 +389,7 @@ export function buildBaggageWorld(camera: THREE.PerspectiveCamera, callbacks: Ba
   const setState = (next: BaggageState) => { state = next; visualKey = ''; ghostPath = [];planAt=stepAt=-100;ghostHeight=ghostSupportHeight(next.ghost);labelKeys.clear(); sync(); };
   const update = (rawDt: number, _elapsed: number, next: BaggageWorldSenses) => {
     senses = next;
-    flashlight.visible = next.flashlight !== false; flashlight.position.copy(camera.position); camera.getWorldDirection(direction); flashlightTarget.position.copy(camera.position).addScaledVector(direction, 12);
+    flashlight.visible = next.flashlight !== false; camera.getWorldDirection(direction); flashlightRig.aim(camera, flashlight.position, rigAim); flashlightTarget.position.copy(flashlight.position).addScaledVector(rigAim, 12); flashlight.intensity = 48 * flashlightRig.intensityScale;
     if (!state) { sync(); return {}; }
     tickBaggage(state, rawDt, { active: next.active, player: next.player });
     if (state.active && next.active && rawDt > 0) { followGhost(Math.min(.1, rawDt)); if (state.beltRunning) rollers.forEach(roller => roller.rotation.x = state!.elapsed * 5); }
@@ -403,7 +404,7 @@ export function buildBaggageWorld(camera: THREE.PerspectiveCamera, callbacks: Ba
     isFree: (point: { x: number; z: number }) => nav.free(point.x, point.z, .38),
     setState, update, interact, close, isOpen: () => ui.isOpen(),
     getCurrentLocation: () => baggageWorldLocation(camera.position),
-    setQuality: (quality: GraphicsQuality) => { flashlight.castShadow = quality === 'high'; },
+    setQuality: (quality: GraphicsQuality) => { flashlight.castShadow = quality === 'high'; flashlight.map = quality === 'high' ? getFlashlightCookie() : null; },
     reset: () => { close(); state = null; senses={...senses,active:false};ghostPath = [];ghostHeight=0;planAt=stepAt=-100;sync(); },
   };
 }

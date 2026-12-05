@@ -1,12 +1,13 @@
 export { BusChapterUI } from './bus-chapter-ui';
 import * as THREE from 'three';
+import { flashlightRig, getFlashlightCookie } from './flashlight-rig';
 import { GroundNavigator, type GroundPoint } from './ground-navigation';
 import { BUS_BOUNDS,BUS_SPAWN,BUS_STATIONS,busVariant,busLocation,tickBus,busCatch,type BusState,type BusAction,type BusSenses,type BusTickEffect } from './bus-chapter';
 import type { Interactable,GraphicsQuality } from './types';
 export function buildBusWorld(camera:THREE.PerspectiveCamera,callbacks:{onAction(id:BusAction):void;onSpiritCue?(cue:string,position:{x:number;y:number;z:number}):void}){
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x090f16);scene.fog=new THREE.FogExp2(0x101b20,.027);
  scene.add(new THREE.HemisphereLight(0xb1cbd3,0x22362a,1.4));const moon=new THREE.DirectionalLight(0x9bbbd4,.9);moon.position.set(-5,8,-4);scene.add(moon);
- const flashlight=new THREE.SpotLight(0xe8f2d7,48,21,.42,.48,1.15),flashlightTarget=new THREE.Object3D(),flashlightDirection=new THREE.Vector3();flashlight.name='bus_flashlight';flashlight.castShadow=false;flashlight.shadow.mapSize.set(512,512);scene.add(flashlight,flashlightTarget);flashlight.target=flashlightTarget;
+ const flashlight=new THREE.SpotLight(0xe8f2d7,48,21,.42,.48,1.15),flashlightTarget=new THREE.Object3D(),flashlightDirection=new THREE.Vector3(),rigAim=new THREE.Vector3();flashlight.name='bus_flashlight';flashlight.castShadow=false;flashlight.shadow.mapSize.set(512,512);scene.add(flashlight,flashlightTarget);flashlight.target=flashlightTarget;
  const colliders:THREE.Box3[]=[],interactables:Interactable[]=[],geometry=new THREE.BoxGeometry(1,1,1),mats=new Map<number,THREE.MeshStandardMaterial>(),props:Record<string,THREE.Object3D>={};
  const mat=(c:number)=>{if(!mats.has(c))mats.set(c,new THREE.MeshStandardMaterial({color:c,roughness:.78}));return mats.get(c)!;};
  const box=(c:number,x:number,y:number,z:number,w:number,h:number,d:number,solid=false,parent:THREE.Object3D=scene)=>{const m=new THREE.Mesh(geometry,mat(c));m.position.set(x,y,z);m.scale.set(w,h,d);m.receiveShadow=true;parent.add(m);if(solid)colliders.push(new THREE.Box3(new THREE.Vector3(x-w/2,0,z-d/2),new THREE.Vector3(x+w/2,h,z+d/2)));return m;};
@@ -67,7 +68,7 @@ export function buildBusWorld(camera:THREE.PerspectiveCamera,callbacks:{onAction
   interactables.find(t=>t.id==='bus_rescue')!.position.set(state.passengerPosition.x,1.25,state.passengerPosition.z);
  };
  const follow=(position:{x:number;z:number},path:GroundPoint[],speed:number,dt:number,body?:THREE.Object3D)=>{while(path.length&&Math.hypot(path[0].x-position.x,path[0].z-position.z)<.13)path.shift();const point=path[0];if(!point)return;const dx=point.x-position.x,dz=point.z-position.z,d=Math.hypot(dx,dz),step=Math.min(d,dt*speed),next={x:position.x+dx/d*step,z:position.z+dz/d*step};if(nav.clear(position,next)){position.x=next.x;position.z=next.z;if(body)body.rotation.y=Math.atan2(dx,dz);}else path.length=0;};
- const update=(dt:number,elapsed:number,senses:BusSenses):BusTickEffect=>{flashlight.visible=senses.flashlight!==false;flashlight.position.copy(camera.position);camera.getWorldDirection(flashlightDirection);flashlightTarget.position.copy(camera.position).addScaledVector(flashlightDirection,12);if(!state)return {};const event=tickBus(state,dt,senses);sync();if(!senses.active||state.finished)return event;const step=Math.min(.1,Math.max(0,dt)),g=state.guardian;
+ const update=(dt:number,elapsed:number,senses:BusSenses):BusTickEffect=>{flashlight.visible=senses.flashlight!==false;camera.getWorldDirection(flashlightDirection);flashlightRig.aim(camera,flashlight.position,rigAim);flashlightTarget.position.copy(flashlight.position).addScaledVector(rigAim,12);flashlight.intensity=48*flashlightRig.intensityScale;if(!state)return {};const event=tickBus(state,dt,senses);sync();if(!senses.active||state.finished)return event;const step=Math.min(.1,Math.max(0,dt)),g=state.guardian;
   if(event.cue)callbacks.onSpiritCue?.(event.cue,{x:g.x,y:1.5,z:g.z});
   if(state.passenger==='walking'){
    const goal={x:0,z:4.4};if(state.elapsed-humanPlan>1.2||!humanPath.length){humanPath=nav.path(state.passengerPosition,goal);humanPlan=state.elapsed;}
@@ -84,5 +85,5 @@ export function buildBusWorld(camera:THREE.PerspectiveCamera,callbacks:{onAction
   badge.group.visible=g.mode==='warning'||g.mode==='chase';const badgeKey=g.mode+':'+Math.ceil(g.warningLeft);if(badgeKey!==lastBadge){lastBadge=badgeKey;badge.draw(g.mode==='warning'?['PERFORATOR DIANGKAT',`TUNJUKKAN KARCIS [T] · ${Math.ceil(g.warningLeft)} dtk`]:['PEMERIKSAAN BERLANJUT','KARCIS [T] / berlindung di warung']);}guardian.rotation.y=Math.atan2(camera.position.x-g.x,camera.position.z-g.z);
   if(!senses.reduced)guardian.position.y=Math.sin(state.elapsed*2)*.015;sync();return event;
  };
- return {scene,props,bounds:BUS_BOUNDS,colliders,interactables,spawn:new THREE.Vector3(BUS_SPAWN.x,1.65,BUS_SPAWN.z),spawnRotationY:BUS_SPAWN.yaw,setState,update,reset:()=>{state=null;ghostPath=[];humanPath=[];lastKey='';},setQuality:(q:GraphicsQuality)=>{flashlight.castShadow=q==='high';},getCurrentLocation:()=>busLocation({x:camera.position.x,z:camera.position.z}),isFree:(p:{x:number;z:number})=>nav.free(p.x,p.z,.38)};
+ return {scene,props,bounds:BUS_BOUNDS,colliders,interactables,spawn:new THREE.Vector3(BUS_SPAWN.x,1.65,BUS_SPAWN.z),spawnRotationY:BUS_SPAWN.yaw,setState,update,reset:()=>{state=null;ghostPath=[];humanPath=[];lastKey='';},setQuality:(q:GraphicsQuality)=>{flashlight.castShadow=q==='high';flashlight.map=q==='high'?getFlashlightCookie():null;},getCurrentLocation:()=>busLocation({x:camera.position.x,z:camera.position.z}),isFree:(p:{x:number;z:number})=>nav.free(p.x,p.z,.38)};
 }

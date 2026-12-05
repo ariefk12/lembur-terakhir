@@ -80,6 +80,7 @@ import {buildVentWing} from './hotel-vent-world';
 import {ventHeight, ventInside, VENT_AREAS, VENT_DEPTH} from './hotel-vent-layout';
 import {buildServiceWing} from './hotel-service-world';
 import * as THREE from 'three';
+import { flashlightRig, getFlashlightCookie } from './flashlight-rig';
 import type { GraphicsQuality, Interactable } from './types';
 import { HotelUI, type HotelPanel } from './hotel-ui';
 import { checkAnomalyPhotoFraming } from './scanner-logic';
@@ -130,6 +131,7 @@ export function buildHotelWorld(camera: THREE.PerspectiveCamera, callbacks: Hote
   scene.add(moon);
   const flashlight = new THREE.SpotLight(0xf2e2b9, 46, 25, .42, .65, 1.1);
   const flashlightTarget = new THREE.Object3D();
+  const rigAim = new THREE.Vector3();
   flashlight.target = flashlightTarget;
   flashlight.shadow.mapSize.set(512, 512);
   scene.add(flashlight, flashlightTarget);
@@ -1183,10 +1185,17 @@ export function buildHotelWorld(camera: THREE.PerspectiveCamera, callbacks: Hote
     const inspecting = ui.isProbeOpen();
     const view = inspecting ? vent.probeCamera() : camera;
     flashlight.visible = inspecting || next.flashlight !== false;
-    flashlight.intensity = inspecting ? 8 : 46;
-    flashlight.position.copy(view.position);
     view.getWorldDirection(direction);
-    flashlightTarget.position.copy(view.position).addScaledVector(direction, 12);
+    if (inspecting) {
+      flashlight.intensity = 8;
+      flashlight.position.copy(view.position);
+      flashlightTarget.position.copy(view.position).addScaledVector(direction, 12);
+    } else {
+      // Hand-held sway and flicker only affect the light; `direction` stays the true view for beam checks.
+      flashlight.intensity = 46 * flashlightRig.intensityScale;
+      flashlightRig.aim(view, flashlight.position, rigAim);
+      flashlightTarget.position.copy(flashlight.position).addScaledVector(rigAim, 12);
+    }
     if (!state) { sync(); return; }
     const dt = Math.max(0, Math.min(.1, rawDt));
     if (next.active) clearViewRemaining = Math.max(0, clearViewRemaining - dt);
@@ -1372,7 +1381,7 @@ export function buildHotelWorld(camera: THREE.PerspectiveCamera, callbacks: Hote
     getRenderCamera:()=>ui.isProbeOpen()?vent.probeCamera():camera,
     setBatterySaver:(enabled:boolean)=>service.setBatterySaver(enabled),
     getPhotoSubject:()=>archiveApparition()??(printer.ghostPhoto()?'hotel_print47':shred.ghostPhoto()?'hotel_shred46':loft.ghostPhoto()?'hotel_loft45':collar.ghostPhoto()?'hotel_collar44':meal.ghostPhoto()?'hotel_meal43':witness.ghostPhoto()?'hotel_witness42':trail.ghostPhoto()?'hotel_trail41':magnet.ghostPhoto()?'hotel_magnet40':clock.ghostPhoto()?'hotel_clock39':turn.ghostPhoto()?'hotel_turn38':shade.ghostPhoto()?'hotel_shade37':brake.ghostPhoto()?'hotel_brake36':rope.ghostPhoto()?'hotel_rope35':mail.ghostPhoto()?'hotel_mail34':water.ghostPhoto()?'hotel_water33':shutter.ghostPhoto()?'hotel_shutter32':echo.ghostPhoto()?'hotel_echo31':platform.ghostPhoto()?'hotel_platform30':vent.ghostPhoto()?'hotel_vent29':service.watches(true)?'hotel_mirror28':isGhostInPhotoFrame()?'hotel_guest27':null),
-    setQuality: (quality: GraphicsQuality) => { flashlight.castShadow = quality === 'high'; },
+    setQuality: (quality: GraphicsQuality) => { flashlight.castShadow = quality === 'high'; flashlight.map = quality === 'high' ? getFlashlightCookie() : null; },
     reset: () => { pendingWatch=null;close(); routeBeacon.clear(); brakeObservation.cancel(); state = null; senses.active = false; observationTime = 0; clearViewRemaining = 0; sync(); },
   };
 }

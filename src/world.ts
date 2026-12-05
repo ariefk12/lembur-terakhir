@@ -5639,7 +5639,7 @@ export function buildOfficeWorld(
     updateRadioDisplay,
     animateElevatorDoors,
     setGraphicsQuality,
-    setReducedEffects: (value: boolean) => { reducedEffects=value; },
+    setReducedEffects: (value: boolean) => { reducedEffects=value; atmosphere.setReducedEffects(value); },
     setPlayerLaptopDone,
     setEmergencyGlow,
     setFinalBossMode,

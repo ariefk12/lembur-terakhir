@@ -1,4 +1,4 @@
-# itch.io, Lynk.id (QRIS) & Trakteer/Saweria Storefront Copy — *Lembur Terakhir* (`v89.0.0`)
+# itch.io, Lynk.id (QRIS) & Trakteer/Saweria Storefront Copy — *Lembur Terakhir* (`v90.0.0`)
 
 Ready-to-paste copy and exact publishing settings for direct-to-player web, global indie (itch.io), Indonesian instant QRIS checkout (Lynk.id), and creator tip jars (Trakteer / Saweria).
 
@@ -33,13 +33,13 @@ Configure these exact options under **Edit Game → Embed options** for `dist-de
 > ```bash
 > # Free Browser Demo (HTML5)
 > npm run build:demo
-> butler push dist-demo YOUR_ITCH_USER/lembur-terakhir:html5-demo --userversion 89.0.0
+> butler push dist-demo YOUR_ITCH_USER/lembur-terakhir:html5-demo --userversion 90.0.0
 >
 > # Paid Full Edition Desktop Builds
 > npm run package:full:windows
-> butler push release/lembur-terakhir-full-win32-x64 YOUR_ITCH_USER/lembur-terakhir:windows-full --userversion 89.0.0
+> butler push release/lembur-terakhir-full-win32-x64 YOUR_ITCH_USER/lembur-terakhir:windows-full --userversion 90.0.0
 > npm run package:full:mac
-> butler push release/lembur-terakhir-full-darwin-arm64 YOUR_ITCH_USER/lembur-terakhir:mac-full --userversion 89.0.0
+> butler push release/lembur-terakhir-full-darwin-arm64 YOUR_ITCH_USER/lembur-terakhir:mac-full --userversion 90.0.0
 > ```
 
 ### Ready-to-Paste itch.io Page Description
@@ -88,7 +88,7 @@ Play the **Free Browser Demo** right above—no download required (loads in seco
 ## 2. Lynk.id (QRIS) Indonesian Product Page Copy — Rp 49.000
 
 ### Product Metadata
-- **Nama Produk:** `Lembur Terakhir (v89.0.0) — PC Full Edition (Windows & macOS) | Game Horor Kantor Indonesia`
+- **Nama Produk:** `Lembur Terakhir (v90.0.0) — PC Full Edition (Windows & macOS) | Game Horor Kantor Indonesia`
 - **Harga:** **`Rp 49.000`** *(Coret harga normal `Rp 55.000` — Promo Direct QRIS)*
 - **Tipe Produk:** Digital Download (Direct Link / Google Drive + Cloudflare R2 mirror PDF panduan unduh)
 - **Metode Pembayaran Aktif:** **QRIS** (GoPay, OVO, DANA, ShopeePay, BCA Mobile, Livin' Mandiri, BRImo, SeaBank, Jago)
@@ -96,7 +96,7 @@ Play the **Free Browser Demo** right above—no download required (loads in seco
 ### Ready-to-Paste Deskripsi Produk Lynk.id
 
 ```markdown
-🏢 **LEMBUR TERAKHIR — PC FULL EDITION (v89.0.0)**
+🏢 **LEMBUR TERAKHIR — PC FULL EDITION (v90.0.0)**
 *Game Horor 3D Kantor & Folklor Indonesia · Tanpa Langganan · Main Offline Selamanya!*
 
 Pernah merasa lantai kantor terasa berbeda lewat tengah malam? Di **Lembur Terakhir**, shift lemburmu berubah jadi mimpi buruk penuh anomali, misteri hilangnya nama Laras, dan perjalanan pulang lewat Bus Terakhir hingga Penginapan Transit.

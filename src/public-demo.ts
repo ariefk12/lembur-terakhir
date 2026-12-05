@@ -4,6 +4,9 @@ import { version as VERSION } from '../package.json';
 import { FirstPersonControls } from './controls';
 import { ProceduralAudio } from './audio';
 import { OfficeVisuals } from './visuals';
+import { installMaterialDetail, setMaterialDetailQuality } from './material-detail';
+import { Soundscape } from './soundscape';
+import { ChapterTitleCard } from './chapter-title-card';
 import { buildOfficeWorld } from './world';
 import { ANOMALIES } from './anomalies';
 import type { CustomConfig, GraphicsQuality, Interactable, OfficeContext } from './types';
@@ -88,11 +91,16 @@ class PublicDemo {
   private saveSeconds=0;
   private quality:GraphicsQuality='medium';
   private reduced=false;
+  // v90 cinematic layer shared with the full game: ambience beds and the floor title card.
+  private soundscape=new Soundscape(this.audio);
+  private titleCard!:ChapterTitleCard;
   private reducedOverride?: boolean;
   private unsavedSettings: Partial<DemoSettings> = {};
   private queuedSettings = new Set<Partial<DemoSettings>>();
   private config:CustomConfig={companyName:'PT Mencari Cinta Sejati',bossName:text('Pak Bambang','Mr Bambang'),playerName:'Agus',gameMode:'sprint'};
   constructor(){
+    // Before the office materials compile: the same procedural wear as the full game.
+    installMaterialDetail();
     localizeWorldCanvas();
     try {
       const settings = readSettings();
@@ -118,6 +126,7 @@ class PublicDemo {
       const wall=new THREE.Mesh(new THREE.BoxGeometry(w,4,d),new THREE.MeshStandardMaterial({color:0x38554c,roughness:.9}));wall.position.set(x,2,z);this.scene.add(wall);this.world.colliders.push(new THREE.Box3().setFromObject(wall));
     }
     this.visuals=new OfficeVisuals(this.renderer);
+    this.visuals.setLightningListener(strength=>this.soundscape.thunder(strength));
     this.controls=new FirstPersonControls(this.camera,this.scene,canvas,{
       onInteract:target=>target.onInteract(),onHoverInteractable:target=>{this.target=target;this.updatePrompt()},
       playSound:type=>this.audio.play(type),playFootstep:sprint=>{this.audio.playFootstep(sprint)},
@@ -132,6 +141,7 @@ class PublicDemo {
     });
     this.modal.className='pd-modal';this.hud.className='pd-hud';this.notification.className='pd-notice';this.notification.setAttribute('role','status');
     document.getElementById('ui-root')!.append(this.hud,this.modal,this.notification);
+    this.titleCard=new ChapterTitleCard();
     this.mountHUD();this.applyQuality();this.home();
     window.addEventListener('storage', event => {
       if ((this.phase === 'home' || this.phase === 'end') && (event.key === SAVE_KEY || event.key === null) && event.storageArea === localStorage) {
@@ -259,7 +269,7 @@ class PublicDemo {
       this.unsavedSettings = {};
     } catch { /* Retry these edits with the next settings change in this window. */ }
   }
-  private applyQuality(){this.renderer.setPixelRatio(Math.min(devicePixelRatio,this.quality==='low'?1:this.quality==='medium'?1.5:2));this.renderer.shadowMap.enabled=this.quality==='high';this.visuals.setQuality(this.quality);this.world.setGraphicsQuality?.(this.quality);this.controls.setGraphicsQuality(this.quality);this.resize()}
+  private applyQuality(){this.renderer.setPixelRatio(Math.min(devicePixelRatio,this.quality==='low'?1:this.quality==='medium'?1.5:2));this.renderer.shadowMap.enabled=this.quality==='high';this.visuals.setQuality(this.quality);setMaterialDetailQuality(this.quality,[this.scene]);this.world.setGraphicsQuality?.(this.quality);this.controls.setGraphicsQuality(this.quality);this.resize()}
   private home(){
     this.phase='home';this.paused=false;this.controls.enabled=false;this.controls.unlockPointer();this.hud.hidden=true;this.modal.hidden=false;this.notification.hidden=true;
     this.modal.innerHTML=`<main class="pd-card pd-home"><div class="pd-meta"><span>JAKARTA · 23:15 WIB</span><span>v${VERSION} · DEMO</span></div><h1>LEMBUR<br><span>TERAKHIR</span></h1><p class="pd-tagline">${text('Satu revisi lagi.<br>Satu lantai lagi.<br>Satu cara untuk pulang.','One more revision.<br>One more floor.<br>One way home.')}</p><div class="pd-brief"><strong>${text('Kenali kantor. Temukan yang berubah.','Know the office. Spot what changed.')}</strong><p>${text('Empat keputusan dari lantai 5 ke lobi. Lantai pertama selalu normal. Setelah itu, amati setiap perubahan.','Four decisions from floor 5 to the lobby. The first floor is always normal. After that, look for anything that changed.')}</p><p>${text('Normal → kerjakan laptop lalu lift.<br>Ada anomali → pintu darurat.','Normal → finish the laptop task, then take the elevator.<br>Anomaly → take the emergency exit.')}</p></div><button class="pd-primary" id="pd-continue" hidden></button><button id="pd-start"></button><p class="pd-controls">WASD · ${text('Mouse untuk melihat','Mouse to look')} · E ${text('interaksi','interact')} · F ${text('senter','flashlight')} · P ${text('jeda','pause')}<br>${text('HP: joystick untuk berjalan, geser layar untuk melihat.','Touch: joystick to move, swipe the screen to look.')}</p>${this.settingsMarkup()}<p class="pd-fine">${text('Demo gratis · Horor kantor Indonesia · Progres tersimpan di perangkat ini.','Free demo · Indonesian office horror · Progress stays on this device.')}</p></main>`;
@@ -300,6 +310,11 @@ class PublicDemo {
     this.shiftCheckpoint = checkpoint?.bytes ?? null;
     this.run=saved?structuredClone(saved.run):freshRun();this.phase='playing';this.paused=false;this.modal.hidden=true;this.hud.hidden=false;
     this.audio.setSessionPaused(false);this.audio.startAmbientHum();this.setupFloor(this.run.floor,saved!==null);
+    // A short cinematic card for the shift; it never takes focus or input and ends on pause.
+    this.titleCard.reset();
+    this.titleCard.show({kicker:text(`LANTAI ${this.run.floor} · 23.15 WIB`,`FLOOR ${this.run.floor} · 23:15`),title:text('Lembur Terakhir','The Last Overtime'),
+      subtitle:text('Amati. Catat. Jangan menoleh terlalu lama.','Watch. Report. Don’t look back too long.')},{reduced:this.reduced,key:'demo-'+Date.now()});
+    this.soundscape.duck(3.2);
     if(saved){const p=saved.pose,blocked=this.world.colliders.some(b=>!b.isEmpty()&&p.x+.38>b.min.x&&p.x-.38<b.max.x&&p.z+.38>b.min.z&&p.z-.38<b.max.z);if(!blocked)this.controls.resetPose(new THREE.Vector3(p.x,1.65,p.z),p.yaw)}
     this.controls.enabled=true;this.controls.requestPointerLock();
     if (!saved) this.save();
@@ -558,7 +573,12 @@ class PublicDemo {
     }
     if(this.elapsed>=this.noteUntil)this.notification.hidden=true;
     this.hud.hidden=this.paused||['home','end','task'].includes(this.phase);
-    this.visuals.setMoodState({sanityStress:1-this.run.sanity/100,uvActive:this.controls.flashlightMode==='uv'?1:0,fearPulse:0,blackout:0,reducedEffects:this.reduced});
+    if(this.paused||this.phase==='home'||this.phase==='end')this.titleCard.hide();
+    const tension=Math.max(0,Math.min(1,(70-this.run.sanity)/70))*.6;
+    this.visuals.setGrade(this.phase==='home'?'home':'office');
+    this.visuals.setFlashlight({mode:live?this.controls.flashlightMode:'off'});
+    this.visuals.setMoodState({sanityStress:1-this.run.sanity/100,uvActive:this.controls.flashlightMode==='uv'?1:0,fearPulse:0,blackout:0,reducedEffects:this.reduced,tension});
+    this.soundscape.update(dt,{active:(live||this.phase==='home')&&!this.paused&&!document.hidden,chapter:this.phase==='home'?'home':'office',tension,camera:this.camera,scene:this.scene});
     this.visuals.render(this.scene,this.camera,this.elapsed);
   };
 }
